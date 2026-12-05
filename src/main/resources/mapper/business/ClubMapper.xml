@@ -41,4 +41,19 @@
     <select id="historicalName" resultType="string">
         SELECT name FROM club WHERE id = #{id}
     </select>
+
+    <select id="findByNameAndCampus" resultMap="row">
+        SELECT <include refid="columns"/> FROM `club`
+        WHERE `name` = #{name} AND `campus` = #{campus}
+    </select>
+
+    <update id="update" parameterType="edu.csu.campusloop.entity.Club">
+        UPDATE `club` SET
+        `name` = #{name},
+        `campus` = #{campus},
+        `accept_scope` = #{acceptScope},
+        `contact_hint` = #{contactHint}
+        <if test="status != null">, `status` = #{status}</if>
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
 </mapper>

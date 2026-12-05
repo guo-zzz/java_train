@@ -11,4 +11,9 @@ public interface ClubMapper {
 
     Club findForUpdate(@Param("id") Integer id);
     String historicalName(@Param("id") Integer id);
+
+    /** 判重：uk_club_name(name, campus)。 */
+    Club findByNameAndCampus(@Param("name") String name, @Param("campus") String campus);
+
+    int update(Club row);
 }

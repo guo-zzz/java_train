@@ -12,4 +12,7 @@ public interface ItemTemplateMapper {
     long countEnabled(@Param("categoryId") Integer categoryId, @Param("courseId") Integer courseId);
     java.util.List<ItemTemplate> findEnabled(@Param("categoryId") Integer categoryId, @Param("courseId") Integer courseId,
                                             @Param("offset") long offset, @Param("limit") int limit);
+
+    ItemTemplate findForUpdate(@Param("id") Integer id);
+    int update(ItemTemplate row);
 }

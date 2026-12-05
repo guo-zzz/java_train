@@ -36,4 +36,22 @@
     <select id="findEnabled" resultMap="row">
         SELECT <include refid="columns"/> FROM course WHERE status = 1 AND is_deleted = 0 ORDER BY name, id
     </select>
+
+    <select id="findByCode" resultMap="row">
+        SELECT <include refid="columns"/> FROM `course` WHERE `course_code` = #{code}
+    </select>
+
+    <select id="findForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM `course` WHERE id = #{id} AND is_deleted = 0 FOR UPDATE
+    </select>
+
+    <update id="update" parameterType="edu.csu.campusloop.entity.Course">
+        UPDATE `course` SET
+        `course_code` = #{courseCode},
+        `name` = #{name},
+        `major` = #{major},
+        `campus` = #{campus},
+        `spec_hint` = #{specHint}
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
 </mapper>

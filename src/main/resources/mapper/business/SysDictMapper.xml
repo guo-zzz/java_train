@@ -43,4 +43,60 @@
         SELECT <include refid="columns"/> FROM sys_dict
         WHERE dict_type = #{type} AND status = 1 AND is_deleted = 0 ORDER BY sort_no, id
     </select>
+
+    <select id="listByType" resultMap="row">
+        SELECT <include refid="columns"/> FROM `sys_dict`
+        WHERE dict_type = #{type} AND is_deleted = 0
+        ORDER BY sort_no, id
+    </select>
+
+    <select id="findByTypeAndCode" resultMap="row">
+        SELECT <include refid="columns"/> FROM `sys_dict`
+        WHERE dict_type = #{type} AND dict_code = #{code}
+    </select>
+
+    <select id="findForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM `sys_dict`
+        WHERE dict_type = #{type} AND dict_code = #{code} AND is_deleted = 0
+        FOR UPDATE
+    </select>
+
+    <update id="update">
+        UPDATE `sys_dict`
+        <set>
+            <if test="label != null">`label` = #{label},</if>
+            <if test="valueJson != null">`value_json` = #{valueJson},</if>
+            <if test="status != null">`status` = #{status},</if>
+            <if test="sortNo != null">`sort_no` = #{sortNo},</if>
+        </set>
+        WHERE dict_type = #{type} AND dict_code = #{code} AND is_deleted = 0
+    </update>
+
+    <!-- 引用判定按类型分表：credit_rule 看流水规则码，condition/place 看物品字段，campus 看四处归属。 -->
+    <select id="countReferences" resultType="long">
+        <choose>
+            <when test='type == "credit_rule"'>
+                SELECT COUNT(*) FROM `credit_log` WHERE `rule_code` = #{code}
+            </when>
+            <when test='type == "condition"'>
+                SELECT COUNT(*) FROM `item` WHERE `condition_level` = #{code} AND is_deleted = 0
+            </when>
+            <when test='type == "place"'>
+                SELECT COUNT(*) FROM `item` WHERE `trade_place` = #{code} AND is_deleted = 0
+            </when>
+            <when test='type == "campus"'>
+                SELECT (SELECT COUNT(*) FROM `item` WHERE `campus` = #{code} AND is_deleted = 0)
+                     + (SELECT COUNT(*) FROM `user` WHERE `campus` = #{code} AND is_deleted = 0)
+                     + (SELECT COUNT(*) FROM `demand` WHERE `campus` = #{code} AND is_deleted = 0)
+                     + (SELECT COUNT(*) FROM `club` WHERE `campus` = #{code} AND is_deleted = 0)
+                     + (SELECT COUNT(*) FROM `activity` WHERE `campus` = #{code} AND is_deleted = 0)
+            </when>
+            <otherwise>SELECT 0</otherwise>
+        </choose>
+    </select>
+
+    <update id="softDelete">
+        UPDATE `sys_dict` SET `is_deleted` = 1, `status` = 0
+        WHERE dict_type = #{type} AND dict_code = #{code} AND is_deleted = 0
+    </update>
 </mapper>
