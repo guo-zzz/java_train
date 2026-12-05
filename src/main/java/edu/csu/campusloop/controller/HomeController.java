@@ -1,0 +1,201 @@
+package edu.csu.campusloop.controller;
+
+import edu.csu.campusloop.common.BizException;
+import edu.csu.campusloop.common.ResultCode;
+import edu.csu.campusloop.common.Role;
+import edu.csu.campusloop.common.SessionManager;
+import edu.csu.campusloop.common.Statuses;
+import edu.csu.campusloop.common.UserContext;
+import edu.csu.campusloop.dto.ItemIdDto;
+import edu.csu.campusloop.query.ItemMyQuery;
+import edu.csu.campusloop.query.ItemSearchQuery;
+import edu.csu.campusloop.query.NotifyQuery;
+import edu.csu.campusloop.service.ItemService;
+import edu.csu.campusloop.service.NotificationService;
+import edu.csu.campusloop.service.UiPageService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
+
+@Controller
+public class HomeController {
+    private record Module(String title, String summary, String empty, boolean privatePage) {}
+
+    private static final Map<String, Module> MODULES = Map.of(
+            "demand", new Module("求物广场", "发布求物需求，与有闲置的同学联系。", "暂无公开求物", false),
+            "chat", new Module("匿名会话", "按会话代号交流，认证状态显示在代号旁。", "暂无会话", true),
+            "swap", new Module("三人换物", "连接三方的闲置与需求，完成循环交换。", "暂无换物小组", true),
+            "departure", new Module("离校清单", "集中整理离校前需要流转的物品。", "暂无离校清单", true),
+            "activity", new Module("校园活动", "查看校园内的循环流转与公益活动。", "暂无公开活动", false));
+    private static final ZoneId CAMPUS_ZONE = ZoneId.of("Asia/Shanghai");
+
+    private final SessionManager sessions;
+    private final ItemService items;
+    private final NotificationService notifications;
+    private final UiPageService pages;
+
+    public HomeController(SessionManager sessions, ItemService items, NotificationService notifications, UiPageService pages) {
+        this.sessions = sessions;
+        this.items = items;
+        this.notifications = notifications;
+        this.pages = pages;
+    }
+
+    @ModelAttribute
+    void sessionModel(Model model, HttpServletRequest request, HttpServletResponse response) {
+        model.addAttribute("ctx", request.getContextPath());
+        response.setHeader("Cache-Control", "no-store");
+        if (request.getRequestURI().startsWith(request.getContextPath() + "/pages/media/")) {
+            return;
+        }
+        model.addAttribute("csrfToken", sessions.csrfToken(request));
+        var user = UserContext.current();
+        model.addAttribute("signedIn", user != null);
+        if (user != null) {
+            model.addAttribute("role", user.role().code());
+            model.addAttribute("verifyStatus", user.verifyStatus());
+            model.addAttribute("verified", Integer.valueOf(Statuses.Verify.APPROVED.code()).equals(user.verifyStatus()));
+        }
+    }
+
+    @GetMapping({"/", "/home", "/pages/items"})
+    public String catalog(@ModelAttribute("filters") ItemSearchQuery query, HttpServletRequest request, Model model) {
+        boolean home = !request.getRequestURI().equals(request.getContextPath() + "/pages/items");
+        model.addAttribute("home", home);
+        model.addAttribute("campuses", pages.campuses());
+        model.addAttribute("conditions", pages.conditions());
+        model.addAttribute("categories", pages.categories(true));
+        model.addAttribute("results", items.search(query).data());
+        return view(model, "catalog", home ? "校园闲置互助流转平台" : "物品广场");
+    }
+
+    @GetMapping("/pages/items/{id}")
+    public String detail(@PathVariable int id, Model model) {
+        try {
+            model.addAttribute("item", items.detail(new ItemIdDto(id)).data());
+            model.addAttribute("campuses", pages.campuses());
+            model.addAttribute("conditions", pages.conditions());
+        } catch (BizException failure) {
+            if (failure.resultCode() != ResultCode.NOT_FOUND) {
+                throw failure;
+            }
+            model.addAttribute("emptyTitle", "该物品已下线或不可访问");
+        }
+        return view(model, "detail", "物品详情");
+    }
+
+    @GetMapping("/pages/media/items/{id}/{position}")
+    public ResponseEntity<Resource> itemImage(@PathVariable int id, @PathVariable int position) {
+        return pages.itemImage(id, position).response();
+    }
+
+    @GetMapping("/pages/login")
+    public String login(@RequestParam(defaultValue = "") String next, Model model) {
+        model.addAttribute("campuses", pages.campuses());
+        if (next.matches("/pages/(publish|profile|messages|dashboard|ledger|modules/(chat|swap|departure))")) {
+            model.addAttribute("afterLogin", next);
+        }
+        return view(model, "login", "登录");
+    }
+
+    @GetMapping("/pages/publish")
+    public String publish(Model model) {
+        if (allowed(model, null, "/pages/publish")) {
+            model.addAttribute("categories", pages.categories(false));
+            model.addAttribute("campuses", pages.campuses());
+            model.addAttribute("conditions", pages.conditions());
+            model.addAttribute("courses", pages.courses());
+        }
+        return view(model, "publish", "发布闲置");
+    }
+
+    @GetMapping("/pages/profile")
+    public String profile(ItemMyQuery query, Model model) {
+        if (allowed(model, null, "/pages/profile")) {
+            model.addAttribute("profile", pages.profile());
+            model.addAttribute("itemStatuses", List.of("待审核", "在售", "已锁定", "已完成", "已下架", "审核未通过"));
+            model.addAttribute("results", items.my(query).data());
+        }
+        return view(model, "profile", "个人中心");
+    }
+
+    @GetMapping("/pages/messages")
+    public String messages(NotifyQuery query, Model model) {
+        if (allowed(model, null, "/pages/messages")) {
+            model.addAttribute("results", notifications.list(query).data());
+        }
+        return view(model, "messages", "消息中心");
+    }
+
+    @GetMapping("/pages/dashboard")
+    public String dashboard(Model model) {
+        if (allowed(model, Role.ADMIN, "/pages/dashboard")) {
+            model.addAttribute("campuses", pages.campuses());
+            dates(model);
+        }
+        return view(model, "dashboard", "数据看板");
+    }
+
+    @GetMapping("/pages/ledger")
+    public String ledger(Model model) {
+        if (allowed(model, Role.CLUB, "/pages/ledger")) {
+            dates(model);
+        }
+        return view(model, "ledger", "捐赠台账");
+    }
+
+    @GetMapping("/pages/modules/{key}")
+    public String module(@PathVariable String key, Model model) {
+        var module = MODULES.get(key);
+        if (module == null) {
+            model.addAttribute("emptyTitle", "页面不存在");
+            return view(model, "module", "未找到");
+        }
+        if (!module.privatePage() || allowed(model, null, "/pages/modules/" + key)) {
+            model.addAttribute("moduleSummary", module.summary());
+            model.addAttribute("emptyTitle", module.empty());
+        }
+        model.addAttribute("activePage", key);
+        return view(model, "module", module.title());
+    }
+
+    private static void dates(Model model) {
+        var today = LocalDate.now(CAMPUS_ZONE);
+        model.addAttribute("dateFrom", today.minusDays(29));
+        model.addAttribute("dateTo", today);
+    }
+
+    private static boolean allowed(Model model, Role role, String next) {
+        var user = UserContext.current();
+        if (user == null) {
+            model.addAttribute("accessCode", 1002);
+            model.addAttribute("loginNext", next);
+            return false;
+        }
+        if (role != null && user.role() != role) {
+            model.addAttribute("accessCode", 1003);
+            return false;
+        }
+        return true;
+    }
+
+    private static String view(Model model, String page, String title) {
+        model.addAttribute("page", page);
+        model.addAttribute("pageTitle", title);
+        if (!model.containsAttribute("activePage")) {
+            model.addAttribute("activePage", page);
+        }
+        return "index";
+    }
+}

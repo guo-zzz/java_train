@@ -1,0 +1,25 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:choose>
+    <c:when test="${(page eq 'dashboard' or page eq 'ledger') and empty accessCode}">
+        <aside class="management-sidebar">
+            <nav aria-label="角色菜单">
+                <p class="sidebar-heading">${role eq 'admin' ? '管理工作台' : '社团工作台'}</p>
+                <c:if test="${role eq 'admin'}"><a aria-current="page" href="${ctx}/pages/dashboard">数据看板</a></c:if>
+                <c:if test="${role eq 'club'}"><a aria-current="page" href="${ctx}/pages/ledger">捐赠台账</a></c:if>
+                <a href="${ctx}/pages/messages">消息中心</a>
+                <a href="${ctx}/pages/profile">个人中心</a>
+                <a href="${ctx}/">返回校园循环</a>
+            </nav>
+        </aside>
+    </c:when>
+    <c:otherwise>
+        <div class="secondary-nav">
+            <nav class="container-xl" aria-label="校园服务">
+                <a class="${activePage eq 'chat' ? 'active' : ''}" href="${ctx}/pages/modules/chat">匿名会话</a>
+                <a class="${activePage eq 'swap' ? 'active' : ''}" href="${ctx}/pages/modules/swap">三人换物</a>
+                <a class="${activePage eq 'departure' ? 'active' : ''}" href="${ctx}/pages/modules/departure">离校清单</a>
+                <a class="${page eq 'profile' ? 'active' : ''}" href="${ctx}/pages/profile">个人中心</a>
+            </nav>
+        </div>
+    </c:otherwise>
+</c:choose>

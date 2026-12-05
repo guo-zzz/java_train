@@ -1,0 +1,17 @@
+spring:
+  datasource:
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  data:
+    redis:
+      password: ${REDIS_PASSWORD:}
+
+campus-loop:
+  storage:
+    upload: D:/campus-loop-data/upload
+    certificate: D:/campus-loop-data/certificate
+    backup: D:/campus-loop-data/backup
+
+logging:
+  file:
+    name: D:/campus-loop-data/logs/campus-loop.log

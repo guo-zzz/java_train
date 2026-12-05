@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.IdempotencyRecordMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.IdempotencyRecord" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="api_key" property="apiKey"/>
+        <result column="request_key" property="requestKey"/>
+        <result column="request_hash" property="requestHash"/>
+        <result column="status" property="status"/>
+        <result column="response_json" property="responseJson"/>
+        <result column="expires_at" property="expiresAt"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `user_id`, `api_key`, `request_key`, `request_hash`, `status`,
+        `response_json`, `expires_at`, `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `idempotency_record`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.IdempotencyRecord" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `idempotency_record` SET
+        <trim suffixOverrides=",">
+            `user_id` = #{userId},
+            `api_key` = #{apiKey},
+            `request_key` = #{requestKey},
+            `request_hash` = #{requestHash},
+            <if test="status != null">`status` = #{status},</if>
+            `response_json` = #{responseJson},
+            `expires_at` = #{expiresAt},
+        </trim>
+    </insert>
+
+
+    <select id="findRequest" resultMap="row">
+        SELECT <include refid="columns"/> FROM idempotency_record
+        WHERE user_id = #{userId} AND api_key = #{apiKey} AND request_key = #{requestKey} AND is_deleted = 0
+    </select>
+    <update id="complete">
+        UPDATE idempotency_record SET status = #{status}, response_json = #{responseJson,jdbcType=VARCHAR}
+        WHERE id = #{id} AND status = 0 AND is_deleted = 0
+    </update>
+    <delete id="cleanupExpired">
+        DELETE FROM idempotency_record
+        WHERE expires_at &lt;= #{now} AND api_key &lt;&gt; #{archiveApi} AND is_deleted = 0
+        ORDER BY expires_at, id LIMIT #{limit}
+    </delete>
+</mapper>

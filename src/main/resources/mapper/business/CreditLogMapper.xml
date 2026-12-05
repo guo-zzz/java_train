@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.CreditLogMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.CreditLog" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="biz_type" property="bizType"/>
+        <result column="biz_id" property="bizId"/>
+        <result column="rule_code" property="ruleCode"/>
+        <result column="delta" property="delta"/>
+        <result column="balance_after" property="balanceAfter"/>
+        <result column="reason" property="reason"/>
+        <result column="event_key" property="eventKey"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `user_id`, `biz_type`, `biz_id`, `rule_code`, `delta`,
+        `balance_after`, `reason`, `event_key`, `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `credit_log`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.CreditLog" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `credit_log` SET
+        <trim suffixOverrides=",">
+            `user_id` = #{userId},
+            `biz_type` = #{bizType},
+            `biz_id` = #{bizId},
+            `rule_code` = #{ruleCode},
+            `delta` = #{delta},
+            `balance_after` = #{balanceAfter},
+            `reason` = #{reason},
+            `event_key` = #{eventKey},
+        </trim>
+    </insert>
+</mapper>

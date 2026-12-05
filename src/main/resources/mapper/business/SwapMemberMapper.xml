@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.SwapMemberMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.SwapMember" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="group_id" property="groupId"/>
+        <result column="user_id" property="userId"/>
+        <result column="give_item_id" property="giveItemId"/>
+        <result column="receive_item_id" property="receiveItemId"/>
+        <result column="confirmed" property="confirmed"/>
+        <result column="appointment_ok" property="appointmentOk"/>
+        <result column="arrived_at" property="arrivedAt"/>
+        <result column="verified_at" property="verifiedAt"/>
+        <result column="active_item_id" property="activeItemId"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `group_id`, `user_id`, `give_item_id`, `receive_item_id`, `confirmed`,
+        `appointment_ok`, `arrived_at`, `verified_at`, `active_item_id`, `created_at`, `updated_at`,
+        `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `swap_member`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.SwapMember" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `swap_member` SET
+        <trim suffixOverrides=",">
+            `group_id` = #{groupId},
+            `user_id` = #{userId},
+            `give_item_id` = #{giveItemId},
+            `receive_item_id` = #{receiveItemId},
+            <if test="confirmed != null">`confirmed` = #{confirmed},</if>
+            <if test="appointmentOk != null">`appointment_ok` = #{appointmentOk},</if>
+            `arrived_at` = #{arrivedAt},
+            `verified_at` = #{verifiedAt},
+            `active_item_id` = #{activeItemId},
+        </trim>
+    </insert>
+
+
+    <select id="hasMember" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM swap_member
+        WHERE group_id = #{groupId} AND user_id = #{userId} AND is_deleted = 0)
+    </select>
+</mapper>

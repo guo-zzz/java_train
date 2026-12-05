@@ -1,0 +1,72 @@
+package edu.csu.campusloop.service;
+
+import edu.csu.campusloop.common.BizException;
+import edu.csu.campusloop.common.ResultCode;
+import edu.csu.campusloop.common.UserContext;
+import edu.csu.campusloop.dto.ItemIdDto;
+import edu.csu.campusloop.mapper.CategoryMapper;
+import edu.csu.campusloop.mapper.CourseMapper;
+import edu.csu.campusloop.mapper.SysDictMapper;
+import edu.csu.campusloop.mapper.UserMapper;
+import java.util.List;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+
+@Service
+public class UiPageService {
+    public record Option(String value, String label) {}
+    public record Profile(String alias, String campus, Integer creditScore) {}
+
+    private final CategoryMapper categories;
+    private final CourseMapper courses;
+    private final SysDictMapper dictionary;
+    private final UserMapper users;
+    private final ItemService items;
+    private final FileStorageService files;
+
+    public UiPageService(CategoryMapper categories, CourseMapper courses, SysDictMapper dictionary, UserMapper users,
+                         ItemService items, FileStorageService files) {
+        this.categories = categories;
+        this.courses = courses;
+        this.dictionary = dictionary;
+        this.users = users;
+        this.items = items;
+        this.files = files;
+    }
+
+    public List<Option> categories(boolean rootsOnly) {
+        return categories.findEnabled().stream().filter(row -> !rootsOnly || row.parentId == null)
+                .map(row -> new Option(row.id.toString(), row.name)).toList();
+    }
+
+    public List<Option> courses() {
+        return courses.findEnabled().stream().map(row -> new Option(row.id.toString(), row.name)).toList();
+    }
+
+    public List<Option> campuses() {
+        return options("campus");
+    }
+
+    public List<Option> conditions() {
+        return options("condition");
+    }
+
+    private List<Option> options(String type) {
+        return dictionary.listEnabled(type).stream().map(row -> new Option(row.dictCode, row.label)).toList();
+    }
+
+    public Profile profile() {
+        var user = users.findById(UserContext.require().userId());
+        BizException.isTrue(user != null, ResultCode.NOT_FOUND);
+        var campus = dictionary.findEnabled("campus", user.campus);
+        return new Profile(user.publicAlias, campus == null ? null : campus.label, user.creditScore);
+    }
+
+    public FileStorageService.Download itemImage(int itemId, int position) {
+        var paths = items.detail(new ItemIdDto(itemId)).data().images();
+        BizException.isTrue(position >= 0 && position < paths.size(), ResultCode.NOT_FOUND);
+        String path = paths.get(position);
+        String type = path.endsWith(".png") ? "image/png" : path.endsWith(".webp") ? "image/webp" : "image/jpeg";
+        return new FileStorageService.Download(files.load(path), "item-image", MediaType.parseMediaType(type), true);
+    }
+}

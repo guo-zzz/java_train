@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.ClubMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.Club" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="name" property="name"/>
+        <result column="campus" property="campus"/>
+        <result column="accept_scope" property="acceptScope"/>
+        <result column="contact_hint" property="contactHint"/>
+        <result column="status" property="status"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `name`, `campus`, `accept_scope`, `contact_hint`, `status`,
+        `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `club`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.Club" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `club` SET
+        <trim suffixOverrides=",">
+            `name` = #{name},
+            `campus` = #{campus},
+            `accept_scope` = #{acceptScope},
+            `contact_hint` = #{contactHint},
+            <if test="status != null">`status` = #{status},</if>
+        </trim>
+    </insert>
+
+
+    <select id="findForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM club WHERE id = #{id} AND is_deleted = 0 FOR UPDATE
+    </select>
+
+
+    <select id="historicalName" resultType="string">
+        SELECT name FROM club WHERE id = #{id}
+    </select>
+</mapper>

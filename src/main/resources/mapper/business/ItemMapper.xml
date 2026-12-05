@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.ItemMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.Item" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="owner_id" property="ownerId"/>
+        <result column="category_id" property="categoryId"/>
+        <result column="course_id" property="courseId"/>
+        <result column="template_id" property="templateId"/>
+        <result column="title" property="title"/>
+        <result column="spec_key" property="specKey"/>
+        <result column="condition_level" property="conditionLevel"/>
+        <result column="trade_mode" property="tradeMode"/>
+        <result column="expect_item" property="expectItem"/>
+        <result column="price" property="price"/>
+        <result column="campus" property="campus"/>
+        <result column="trade_place" property="tradePlace"/>
+        <result column="description" property="description"/>
+        <result column="status" property="status"/>
+        <result column="lock_type" property="lockType"/>
+        <result column="lock_ref_id" property="lockRefId"/>
+        <result column="view_count" property="viewCount"/>
+        <result column="audit_remark" property="auditRemark"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `owner_id`, `category_id`, `course_id`, `template_id`, `title`,
+        `spec_key`, `condition_level`, `trade_mode`, `expect_item`, `price`, `campus`,
+        `trade_place`, `description`, `status`, `lock_type`, `lock_ref_id`, `view_count`,
+        `audit_remark`, `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `item`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.Item" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `item` SET
+        <trim suffixOverrides=",">
+            `owner_id` = #{ownerId},
+            `category_id` = #{categoryId},
+            `course_id` = #{courseId},
+            `template_id` = #{templateId},
+            `title` = #{title},
+            `spec_key` = #{specKey},
+            `condition_level` = #{conditionLevel},
+            `trade_mode` = #{tradeMode},
+            `expect_item` = #{expectItem},
+            `price` = #{price},
+            `campus` = #{campus},
+            `trade_place` = #{tradePlace},
+            `description` = #{description},
+            <if test="status != null">`status` = #{status},</if>
+            `lock_type` = #{lockType},
+            `lock_ref_id` = #{lockRefId},
+            <if test="viewCount != null">`view_count` = #{viewCount},</if>
+            `audit_remark` = #{auditRemark},
+        </trim>
+    </insert>
+
+
+    <select id="findForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM item WHERE id = #{id} AND is_deleted = 0 FOR UPDATE
+    </select>
+    <update id="reserve">
+        UPDATE item SET status = 2, lock_type = #{lockType}, lock_ref_id = #{lockRefId}
+        WHERE id = #{id} AND owner_id = #{ownerId} AND is_deleted = 0 AND status = 1
+          AND lock_type IS NULL AND lock_ref_id IS NULL
+    </update>
+    <update id="resolveOrderItem">
+        UPDATE item SET status = #{nextStatus}, lock_type = NULL, lock_ref_id = NULL
+        WHERE id = #{id} AND is_deleted = 0 AND status = 2 AND lock_type = 'order' AND lock_ref_id = #{orderId}
+    </update>
+
+
+    <update id="updateSubmission">
+        UPDATE item
+        SET category_id = #{row.categoryId}, course_id = #{row.courseId}, template_id = #{row.templateId},
+            title = #{row.title}, spec_key = #{row.specKey}, condition_level = #{row.conditionLevel},
+            trade_mode = #{row.tradeMode}, expect_item = #{row.expectItem}, price = #{row.price},
+            campus = #{row.campus}, trade_place = #{row.tradePlace}, description = #{row.description},
+            status = #{row.status}, audit_remark = NULL
+        WHERE id = #{row.id} AND owner_id = #{row.ownerId} AND status = #{oldStatus} AND is_deleted = 0
+          AND lock_type IS NULL AND lock_ref_id IS NULL
+    </update>
+    <select id="hasActiveTrade" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM exchange_order
+                      WHERE (item_id = #{id} OR offer_item_id = #{id}) AND order_status IN (0, 1, 2) AND is_deleted = 0)
+            OR EXISTS(SELECT 1 FROM donation WHERE active_item_id = #{id} AND status IN (0, 1) AND is_deleted = 0)
+            OR EXISTS(SELECT 1 FROM swap_member
+                       WHERE active_item_id = #{id} AND is_deleted = 0)
+    </select>
+    <update id="softDelete">
+        UPDATE item SET is_deleted = 1
+        WHERE id = #{id} AND owner_id = #{ownerId} AND status = #{oldStatus} AND is_deleted = 0
+          AND lock_type IS NULL AND lock_ref_id IS NULL
+    </update>
+    <sql id="ownedItems">
+        owner_id = #{ownerId} AND is_deleted = 0
+        <if test="status != null">AND status = #{status}</if>
+    </sql>
+    <select id="countMine" resultType="long">
+        SELECT COUNT(*) FROM item WHERE <include refid="ownedItems"/>
+    </select>
+    <select id="findMine" resultMap="row">
+        SELECT <include refid="columns"/> FROM item WHERE <include refid="ownedItems"/>
+        ORDER BY created_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+
+    <select id="historicalTitle" resultType="string">
+        SELECT title FROM item WHERE id = #{id}
+    </select>
+    <sql id="publicFilters">
+        WHERE status = 1 AND is_deleted = 0
+        <if test="query.keyword != null and !query.keyword.isBlank()">
+            AND (LOCATE(#{query.keyword}, title) &gt; 0 OR LOCATE(#{query.keyword}, spec_key) &gt; 0)
+        </if>
+        <if test="query.categoryId != null">
+            AND (category_id = #{query.categoryId} OR category_id IN (
+                SELECT id FROM category WHERE parent_id = #{query.categoryId} AND status = 1 AND is_deleted = 0
+            ))
+        </if>
+        <if test="query.campus != null and !query.campus.isBlank()">AND campus = #{query.campus}</if>
+        <if test="query.conditionLevel != null and !query.conditionLevel.isBlank()">AND condition_level = #{query.conditionLevel}</if>
+        <if test="query.tradeMode != null and !query.tradeMode.isBlank()">AND trade_mode = #{query.tradeMode}</if>
+        <if test="query.priceMin != null">AND price &gt;= #{query.priceMin}</if>
+        <if test="query.priceMax != null">AND price &lt;= #{query.priceMax}</if>
+    </sql>
+    <select id="countPublic" resultType="long">
+        SELECT COUNT(1) FROM item <include refid="publicFilters"/>
+    </select>
+    <select id="findPublic" resultMap="row">
+        SELECT <include refid="columns"/> FROM item <include refid="publicFilters"/>
+        ORDER BY
+        <choose>
+            <when test='"hot".equals(query.sort)'>view_count DESC,</when>
+            <when test='"price_asc".equals(query.sort)'>price IS NULL, price ASC,</when>
+            <when test='"price_desc".equals(query.sort)'>price IS NULL, price DESC,</when>
+        </choose>
+        created_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+</mapper>

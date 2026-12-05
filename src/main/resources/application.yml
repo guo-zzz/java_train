@@ -1,0 +1,74 @@
+spring:
+  application:
+    name: campus-loop
+  profiles:
+    default: prod
+  datasource:
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/campus_loop?characterEncoding=UTF-8&connectionCollation=utf8mb4_0900_ai_ci&connectionTimeZone=Asia/Shanghai
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      initialization-fail-timeout: -1
+      connection-timeout: 3000
+      connection-init-sql: "SET time_zone = '+08:00'"
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      connect-timeout: 800ms
+      timeout: 800ms
+      repositories:
+        enabled: false
+  mail:
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 12MB
+  jackson:
+    time-zone: Asia/Shanghai
+  mvc:
+    view:
+      prefix: /WEB-INF/jsp/
+      suffix: .jsp
+
+server:
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        secure: ${SESSION_COOKIE_SECURE:false}
+        same-site: lax
+  tomcat:
+    uri-encoding: UTF-8
+
+mybatis:
+  mapper-locations: classpath*:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    default-statement-timeout: 3
+
+campus-loop:
+  auth:
+    white-list: /api/login,/api/auth/code,/api/auth/register,/api/health,/api/item/search,/api/item/detail,/api/item/hot,/api/item/categories,/api/skill/list,/api/activity/list,/api/activity/detail,/api/course/list,/api/club/list,/api/market/price,/api/donation/certificate/verify,/api/review/list,/api/demand/list,/api/demand/detail,/api/demand/hot,/api/template/list
+    email-domains: ${CAMPUS_LOOP_EMAIL_DOMAINS:csu.edu.cn}
+    mail-from: ${CAMPUS_LOOP_MAIL_FROM:${spring.mail.username:}}
+  jobs:
+    enabled: ${CAMPUS_LOOP_JOBS_ENABLED:false}
+    batch-size: ${CAMPUS_LOOP_JOB_BATCH_SIZE:100}
+  storage:
+    signing-key: ${CAMPUS_LOOP_FILE_SIGNING_KEY:}
+    pdf-font: ${CAMPUS_LOOP_PDF_FONT:}
+    upload: ${CAMPUS_LOOP_UPLOAD_DIR:${CAMPUS_LOOP_STORAGE_ROOT}/upload}
+    certificate: ${CAMPUS_LOOP_CERTIFICATE_DIR:${CAMPUS_LOOP_STORAGE_ROOT}/certificate}
+    backup: ${CAMPUS_LOOP_BACKUP_DIR:${CAMPUS_LOOP_STORAGE_ROOT}/backup}
+  pagination:
+    default-size: 12
+    max-size: 100
+  upload:
+    types: [jpg, jpeg, png, webp]
+    max-images: 5

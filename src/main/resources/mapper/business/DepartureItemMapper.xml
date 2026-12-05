@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.DepartureItemMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.DepartureItem" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="list_id" property="listId"/>
+        <result column="item_id" property="itemId"/>
+        <result column="authorized" property="authorized"/>
+        <result column="active_item_id" property="activeItemId"/>
+        <result column="status" property="status"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `list_id`, `item_id`, `authorized`, `active_item_id`, `status`,
+        `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `departure_item`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.DepartureItem" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `departure_item` SET
+        <trim suffixOverrides=",">
+            `list_id` = #{listId},
+            `item_id` = #{itemId},
+            <if test="authorized != null">`authorized` = #{authorized},</if>
+            `active_item_id` = #{activeItemId},
+            <if test="status != null">`status` = #{status},</if>
+        </trim>
+    </insert>
+
+
+    <select id="dueIds" resultType="int">
+        SELECT d.id FROM departure_item d JOIN departure_list l ON l.id = d.list_id
+        WHERE d.status = 0 AND d.is_deleted = 0 AND l.status = 0 AND l.is_deleted = 0 AND l.deadline &lt;= #{now}
+        ORDER BY l.deadline, d.id LIMIT #{limit}
+    </select>
+    <select id="findForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM departure_item WHERE id = #{id} AND is_deleted = 0 FOR UPDATE
+    </select>
+    <update id="resolve">
+        UPDATE departure_item SET status = #{status}
+        <if test="!keepActive">, active_item_id = NULL</if>
+        WHERE id = #{id} AND status = 0 AND is_deleted = 0
+    </update>
+</mapper>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.ChatMemberMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.ChatMember" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="session_id" property="sessionId"/>
+        <result column="user_id" property="userId"/>
+        <result column="alias" property="alias"/>
+        <result column="last_read_message_id" property="lastReadMessageId"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `session_id`, `user_id`, `alias`, `last_read_message_id`, `created_at`,
+        `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `chat_member`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.ChatMember" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `chat_member` SET
+        <trim suffixOverrides=",">
+            `session_id` = #{sessionId},
+            `user_id` = #{userId},
+            `alias` = #{alias},
+            `last_read_message_id` = #{lastReadMessageId},
+        </trim>
+    </insert>
+
+
+    <select id="hasMember" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM chat_member
+        WHERE session_id = #{sessionId} AND user_id = #{userId} AND is_deleted = 0)
+    </select>
+</mapper>

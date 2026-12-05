@@ -1,0 +1,20 @@
+2026-12-05  Campus Loop JSP WAR acceptance
+Artifact: target/campus-loop.war
+SHA-256: A89D8BBEB3011F84AA66A9469EB9B3104E170FDB5AC3A72E319392A8A492ACC0
+Build: Maven 3.10.2 package, Java 25.0.5.1, BUILD SUCCESS
+Runtime: executable WAR, embedded Tomcat 11.0.24, real MySQL 8.4 test schema, /campus context path
+Chrome 158.0.8127.37: PASS at 1440×900 and 390×844
+Edge 158.0.4370.61: PASS at 1440×900 and 390×844
+
+- JSP shell, Chinese UTF-8 navigation, bundled Bootstrap/ECharts/CSS/JS and role menus loaded.
+- Guest catalogue and details loaded with JavaScript disabled; live records only, HTML markup escaped.
+- AJAX catalogue filtering and pagination, browser back, profile pagination, notification read and chart refresh passed.
+- Guest private APIs returned JSON Result 1002. Non-admin stats and missing/stale CSRF returned Result 1003 with HTTP 200.
+- Login rotated the CSRF token. Notification mutation and real multipart publication sent CSRF and Idempotency-Key.
+- Empty form caused validation feedback; valid upload entered pending review and appeared in the profile.
+- Statistics export downloaded an XLSX; invalid parameters gave JSON Result 1001.
+- Desktop and narrow-screen component bounds showed no overlap or document overflow. Screenshots reviewed.
+
+The local Windows JDK's mixed-mode run hit an access violation in zip.dll while opening packaged resources.
+Both browsers passed using the same WAR in JVM interpreter mode (-Xint). The first cold catalogue request
+in this mode returned Result 3001; subsequent catalogue, health and browser checks passed.

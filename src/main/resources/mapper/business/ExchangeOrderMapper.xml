@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.ExchangeOrderMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.ExchangeOrder" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="order_no" property="orderNo"/>
+        <result column="item_id" property="itemId"/>
+        <result column="offer_item_id" property="offerItemId"/>
+        <result column="from_user_id" property="fromUserId"/>
+        <result column="to_user_id" property="toUserId"/>
+        <result column="trade_mode" property="tradeMode"/>
+        <result column="agreed_price" property="agreedPrice"/>
+        <result column="order_status" property="orderStatus"/>
+        <result column="message" property="message"/>
+        <result column="demand_id" property="demandId"/>
+        <result column="appointment_at" property="appointmentAt"/>
+        <result column="trade_place" property="tradePlace"/>
+        <result column="appointment_from_ok" property="appointmentFromOk"/>
+        <result column="appointment_to_ok" property="appointmentToOk"/>
+        <result column="verify_token_hash" property="verifyTokenHash"/>
+        <result column="verify_expires_at" property="verifyExpiresAt"/>
+        <result column="from_verified_at" property="fromVerifiedAt"/>
+        <result column="to_verified_at" property="toVerifiedAt"/>
+        <result column="finished_at" property="finishedAt"/>
+        <result column="close_reason" property="closeReason"/>
+        <result column="price_excluded" property="priceExcluded"/>
+        <result column="price_exclude_reason" property="priceExcludeReason"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `order_no`, `item_id`, `offer_item_id`, `from_user_id`, `to_user_id`,
+        `trade_mode`, `agreed_price`, `order_status`, `message`, `demand_id`, `appointment_at`,
+        `trade_place`, `appointment_from_ok`, `appointment_to_ok`, `verify_token_hash`, `verify_expires_at`, `from_verified_at`,
+        `to_verified_at`, `finished_at`, `close_reason`, `price_excluded`, `price_exclude_reason`, `created_at`,
+        `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `exchange_order`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.ExchangeOrder" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `exchange_order` SET
+        <trim suffixOverrides=",">
+            `order_no` = #{orderNo},
+            `item_id` = #{itemId},
+            `offer_item_id` = #{offerItemId},
+            `from_user_id` = #{fromUserId},
+            `to_user_id` = #{toUserId},
+            `trade_mode` = #{tradeMode},
+            `agreed_price` = #{agreedPrice},
+            <if test="orderStatus != null">`order_status` = #{orderStatus},</if>
+            `message` = #{message},
+            `demand_id` = #{demandId},
+            `appointment_at` = #{appointmentAt},
+            `trade_place` = #{tradePlace},
+            <if test="appointmentFromOk != null">`appointment_from_ok` = #{appointmentFromOk},</if>
+            <if test="appointmentToOk != null">`appointment_to_ok` = #{appointmentToOk},</if>
+            `verify_token_hash` = #{verifyTokenHash},
+            `verify_expires_at` = #{verifyExpiresAt},
+            `from_verified_at` = #{fromVerifiedAt},
+            `to_verified_at` = #{toVerifiedAt},
+            `finished_at` = #{finishedAt},
+            `close_reason` = #{closeReason},
+            <if test="priceExcluded != null">`price_excluded` = #{priceExcluded},</if>
+            `price_exclude_reason` = #{priceExcludeReason},
+        </trim>
+    </insert>
+
+
+    <sql id="pastDeadline">
+        ((order_status = 0 AND created_at &lt;= DATE_SUB(#{now}, INTERVAL 24 HOUR))
+        OR (order_status = 1 AND updated_at &lt;= DATE_SUB(#{now}, INTERVAL 24 HOUR))
+        OR (order_status = 2 AND appointment_at &lt;= DATE_SUB(#{now}, INTERVAL 24 HOUR)))
+    </sql>
+    <select id="findForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM exchange_order WHERE id = #{id} AND is_deleted = 0 FOR UPDATE
+    </select>
+    <select id="dueIds" resultType="int">
+        SELECT id FROM exchange_order
+        WHERE is_deleted = 0 AND <include refid="pastDeadline"/>
+          AND ((from_verified_at IS NULL AND to_verified_at IS NULL)
+              OR (order_status = 2 AND ((from_verified_at IS NULL) XOR (to_verified_at IS NULL))
+              AND NOT EXISTS (SELECT 1 FROM notify_outbox
+                  WHERE event_key = CONCAT('order:partial-timeout:', exchange_order.id, ':', exchange_order.from_user_id))))
+        ORDER BY id LIMIT #{limit}
+    </select>
+    <update id="closeOverdue">
+        UPDATE exchange_order SET order_status = 4, close_reason = #{reason}, verify_token_hash = NULL
+        WHERE id = #{id} AND is_deleted = 0 AND order_status = #{expectedStatus}
+          AND from_verified_at IS NULL AND to_verified_at IS NULL AND <include refid="pastDeadline"/>
+    </update>
+    <update id="verifyParty">
+        UPDATE exchange_order
+        <choose>
+            <when test="fromParty">
+                SET from_verified_at = #{verifiedAt}
+                WHERE id = #{id} AND from_verified_at IS NULL
+            </when>
+            <otherwise>
+                SET to_verified_at = #{verifiedAt}
+                WHERE id = #{id} AND to_verified_at IS NULL
+            </otherwise>
+        </choose>
+        AND is_deleted = 0 AND order_status = 2 AND verify_expires_at &gt; #{verifiedAt}
+    </update>
+    <update id="finishSignoff">
+        UPDATE exchange_order SET order_status = 3, finished_at = #{finishedAt}, verify_token_hash = NULL
+        WHERE id = #{id} AND is_deleted = 0 AND order_status = 2
+          AND from_verified_at IS NOT NULL AND to_verified_at IS NOT NULL
+    </update>
+</mapper>

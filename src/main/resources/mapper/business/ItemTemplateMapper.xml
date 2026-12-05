@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.ItemTemplateMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.ItemTemplate" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="name" property="name"/>
+        <result column="category_id" property="categoryId"/>
+        <result column="course_id" property="courseId"/>
+        <result column="title" property="title"/>
+        <result column="spec_key" property="specKey"/>
+        <result column="accessory_hint" property="accessoryHint"/>
+        <result column="status" property="status"/>
+        <result column="checked_at" property="checkedAt"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `name`, `category_id`, `course_id`, `title`, `spec_key`,
+        `accessory_hint`, `status`, `checked_at`, `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `item_template`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.ItemTemplate" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `item_template` SET
+        <trim suffixOverrides=",">
+            `name` = #{name},
+            `category_id` = #{categoryId},
+            `course_id` = #{courseId},
+            `title` = #{title},
+            `spec_key` = #{specKey},
+            `accessory_hint` = #{accessoryHint},
+            <if test="status != null">`status` = #{status},</if>
+            `checked_at` = #{checkedAt},
+        </trim>
+    </insert>
+
+
+    <sql id="enabledFilters">
+        is_deleted = 0 AND status = 1
+        <if test="categoryId != null">AND category_id = #{categoryId}</if>
+        <if test="courseId != null">AND course_id = #{courseId}</if>
+    </sql>
+    <select id="countEnabled" resultType="long">
+        SELECT COUNT(*) FROM item_template WHERE <include refid="enabledFilters"/>
+    </select>
+    <select id="findEnabled" resultMap="row">
+        SELECT <include refid="columns"/> FROM item_template WHERE <include refid="enabledFilters"/>
+        ORDER BY checked_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+</mapper>

@@ -1,0 +1,186 @@
+package edu.csu.campusloop.service.impl;
+
+import edu.csu.campusloop.common.BizException;
+import edu.csu.campusloop.common.NotifyOutboxService;
+import edu.csu.campusloop.common.ResultCode;
+import edu.csu.campusloop.common.Statuses;
+import edu.csu.campusloop.config.JobSettings;
+import edu.csu.campusloop.entity.Donation;
+import edu.csu.campusloop.entity.ExchangeOrder;
+import edu.csu.campusloop.mapper.CategoryMapper;
+import edu.csu.campusloop.mapper.ClubMapper;
+import edu.csu.campusloop.mapper.DemandMapper;
+import edu.csu.campusloop.mapper.DemandMatchMapper;
+import edu.csu.campusloop.mapper.DepartureItemMapper;
+import edu.csu.campusloop.mapper.DepartureListMapper;
+import edu.csu.campusloop.mapper.DonationMapper;
+import edu.csu.campusloop.mapper.ExchangeOrderMapper;
+import edu.csu.campusloop.mapper.ItemMapper;
+import edu.csu.campusloop.mapper.StatDailyMapper;
+import edu.csu.campusloop.mapper.UserMapper;
+import edu.csu.campusloop.util.HashUtil;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class ScheduledBusinessService {
+    private final ExchangeOrderMapper orders;
+    private final OrderEffects orderEffects;
+    private final DemandMapper demands;
+    private final DemandMatchMapper matches;
+    private final DepartureListMapper lists;
+    private final DepartureItemMapper details;
+    private final DonationMapper donations;
+    private final ClubMapper clubs;
+    private final CategoryMapper categories;
+    private final ItemMapper items;
+    private final StatDailyMapper statistics;
+    private final UserMapper users;
+    private final NotifyOutboxService outbox;
+    private final JobSettings settings;
+
+    public ScheduledBusinessService(ExchangeOrderMapper orders, OrderEffects orderEffects, DemandMapper demands,
+                                    DemandMatchMapper matches, DepartureListMapper lists, DepartureItemMapper details,
+                                    DonationMapper donations, ClubMapper clubs, CategoryMapper categories, ItemMapper items,
+                                    StatDailyMapper statistics, UserMapper users, NotifyOutboxService outbox,
+                                    JobSettings settings) {
+        this.orders = orders;
+        this.orderEffects = orderEffects;
+        this.demands = demands;
+        this.matches = matches;
+        this.lists = lists;
+        this.details = details;
+        this.donations = donations;
+        this.clubs = clubs;
+        this.categories = categories;
+        this.items = items;
+        this.statistics = statistics;
+        this.users = users;
+        this.outbox = outbox;
+        this.settings = settings;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void closeOrder(Integer id, LocalDateTime now) {
+        var order = orders.findForUpdate(id);
+        if (order == null) {
+            return;
+        }
+        if (orders.closeOverdue(id, order.orderStatus, OrderVerificationServiceImpl.TIMEOUT_CLOSE_REASON, now) == 1) {
+            orderEffects.release(order);
+            notifyParties(order, "order:timeout:", "流转超时已关闭", "本单已超时关闭，已解除物品占用。");
+        } else if (order.orderStatus == Statuses.Order.HANDOVER.code() && order.appointmentAt != null &&
+                !order.appointmentAt.plusHours(24).isAfter(now) &&
+                ((order.fromVerifiedAt == null) != (order.toVerifiedAt == null))) {
+            notifyParties(order, "order:partial-timeout:", "流转待人工核查", "本单仅一方核销，等待人工核查。");
+            for (Integer admin : users.activeAdmins()) {
+                enqueue("order:partial-review:" + order.id + ":" + admin, admin, "order", "order",
+                        order.id, "有订单待核查", "有订单面交超时且仅一方核销，请人工核查。");
+            }
+        }
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void expireDemand(Integer id, LocalDateTime now) {
+        if (demands.expire(id, now) == 1) {
+            matches.invalidate(id, null);
+            var demand = demands.findById(id);
+            enqueue("demand:expired:" + id, demand.userId, "demand", "demand", id,
+                    "求物已到期", "该求物需求的有效期已结束。");
+        }
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void remindDeparture(Integer id, LocalDateTime now) {
+        var list = lists.findForUpdate(id);
+        if (list == null || list.status != Statuses.Departure.OPEN.code()) {
+            return;
+        }
+        long remaining = ChronoUnit.DAYS.between(now.toLocalDate(), list.deadline.toLocalDate());
+        if (remaining == 1 || remaining == 3 || remaining == 7) {
+            enqueue("departure:remind:" + id + ":" + remaining, list.userId, "departure", "departure", id,
+                    "离校清单即将到期", "离清单交接期限还有 " + remaining + " 天。");
+        }
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void processDepartureItem(Integer id, LocalDateTime now) {
+        var candidate = details.findById(id);
+        if (candidate == null) {
+            return;
+        }
+        var list = lists.findForUpdate(candidate.listId);
+        var detail = details.findForUpdate(id);
+        if (list == null || list.status != Statuses.Departure.OPEN.code() || list.deadline.isAfter(now) ||
+                detail == null || detail.status != Statuses.DepartureItem.PENDING.code() || !list.id.equals(detail.listId)) {
+            return;
+        }
+
+        var club = list.clubId == null ? null : clubs.findForUpdate(list.clubId);
+        var item = items.findForUpdate(detail.itemId);
+        boolean available = item != null && list.userId.equals(item.ownerId) && item.status == Statuses.Item.LIVE.code()
+                && item.lockType == null && item.id.equals(detail.activeItemId);
+        if (detail.authorized != 1 || !available || club == null || club.status != Statuses.Club.RECEIVING.code() ||
+                !accepts(club.id, club.acceptScope, item.categoryId)) {
+            boolean completed = item != null && item.status == Statuses.Item.COMPLETE.code();
+            BizException.isTrue(details.resolve(id, completed ? Statuses.DepartureItem.TRADED.code() : Statuses.DepartureItem.INELIGIBLE.code(), false) == 1, ResultCode.INVALID_STATE);
+            if (!completed && detail.authorized == 1) {
+                enqueue("departure:ineligible:" + id, list.userId, "departure", "departure", list.id,
+                        "离校物品待处理", "一件授权物品未通过到期条件，请查看离校清单。");
+            }
+            return;
+        }
+
+        var donation = new Donation();
+        donation.itemId = item.id;
+        donation.activeItemId = item.id;
+        donation.donorId = list.userId;
+        donation.clubId = club.id;
+        donation.departureItemId = id;
+        donation.purpose = "离校清单授权到期转捐";
+        BizException.isTrue(donations.insert(donation) == 1, ResultCode.SYSTEM_ERROR);
+        BizException.isTrue(items.reserve(item.id, list.userId, "donation", donation.id) == 1, ResultCode.ITEM_LOCKED);
+        BizException.isTrue(details.resolve(id, Statuses.DepartureItem.DONATION_PENDING.code(), true) == 1, ResultCode.INVALID_STATE);
+        enqueue("departure:donation:" + id + ":" + list.userId, list.userId, "departure", "donation", donation.id,
+                "已生成待审快捐", "授权物品已生成待审申请，请等待接收社团审核。");
+        for (Integer member : users.activeClubUsers(club.id)) {
+            enqueue("departure:donation:" + id + ":" + member, member, "departure", "donation", donation.id,
+                    "收到待审快捐", "有一件离校转捐申请等待社团审核。");
+        }
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void finishDeparture(Integer id, LocalDateTime now) {
+        lists.markDueHandled(id, now);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void aggregateDay(LocalDate day) {
+        statistics.resetDay(day);
+        statistics.aggregateDay(day);
+    }
+
+    private boolean accepts(Integer clubId, String scope, Integer categoryId) {
+        var policy = settings.departureScopes().get(clubId);
+        if (policy == null || !HashUtil.sha256(scope).equalsIgnoreCase(policy.scopeSha256())) {
+            return false;
+        }
+        var category = categories.findById(categoryId);
+        return category != null && category.status == Statuses.Category.ENABLED.code() &&
+                (policy.categoryIds().contains(categoryId) || category.parentId != null && policy.categoryIds().contains(category.parentId));
+    }
+
+    private void notifyParties(ExchangeOrder order, String eventPrefix, String title, String content) {
+        for (Integer party : List.of(order.fromUserId, order.toUserId)) {
+            enqueue(eventPrefix + order.id + ":" + party, party, "order", "order", order.id, title, content);
+        }
+    }
+
+    private void enqueue(String key, Integer recipient, String type, String bizType, Integer bizId, String title, String content) {
+        outbox.enqueue(key, recipient, type, bizType, bizId, new NotifyOutboxService.Payload(title, content));
+    }
+}

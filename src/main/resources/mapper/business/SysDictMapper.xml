@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.SysDictMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.SysDict" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="dict_type" property="dictType"/>
+        <result column="dict_code" property="dictCode"/>
+        <result column="label" property="label"/>
+        <result column="value_json" property="valueJson"/>
+        <result column="status" property="status"/>
+        <result column="sort_no" property="sortNo"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `dict_type`, `dict_code`, `label`, `value_json`, `status`,
+        `sort_no`, `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `sys_dict`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.SysDict" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `sys_dict` SET
+        <trim suffixOverrides=",">
+            `dict_type` = #{dictType},
+            `dict_code` = #{dictCode},
+            `label` = #{label},
+            `value_json` = #{valueJson},
+            <if test="status != null">`status` = #{status},</if>
+            <if test="sortNo != null">`sort_no` = #{sortNo},</if>
+        </trim>
+    </insert>
+
+
+    <select id="findEnabled" resultMap="row">
+        SELECT <include refid="columns"/> FROM sys_dict
+        WHERE dict_type = #{type} AND dict_code = #{code} AND status = 1 AND is_deleted = 0
+    </select>
+    <select id="listEnabled" resultMap="row">
+        SELECT <include refid="columns"/> FROM sys_dict
+        WHERE dict_type = #{type} AND status = 1 AND is_deleted = 0 ORDER BY sort_no, id
+    </select>
+</mapper>

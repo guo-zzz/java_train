@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.DonationMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.Donation" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="item_id" property="itemId"/>
+        <result column="donor_id" property="donorId"/>
+        <result column="club_id" property="clubId"/>
+        <result column="departure_item_id" property="departureItemId"/>
+        <result column="purpose" property="purpose"/>
+        <result column="status" property="status"/>
+        <result column="active_item_id" property="activeItemId"/>
+        <result column="reviewer_id" property="reviewerId"/>
+        <result column="audit_remark" property="auditRemark"/>
+        <result column="received_by" property="receivedBy"/>
+        <result column="received_at" property="receivedAt"/>
+        <result column="warehouse_ref" property="warehouseRef"/>
+        <result column="certificate_no" property="certificateNo"/>
+        <result column="certificate_token_hash" property="certificateTokenHash"/>
+        <result column="certificate_status" property="certificateStatus"/>
+        <result column="certificate_path" property="certificatePath"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `item_id`, `donor_id`, `club_id`, `departure_item_id`, `purpose`,
+        `status`, `active_item_id`, `reviewer_id`, `audit_remark`, `received_by`, `received_at`,
+        `warehouse_ref`, `certificate_no`, `certificate_token_hash`, `certificate_status`, `certificate_path`, `created_at`,
+        `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `donation`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.Donation" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `donation` SET
+        <trim suffixOverrides=",">
+            `item_id` = #{itemId},
+            `donor_id` = #{donorId},
+            `club_id` = #{clubId},
+            `departure_item_id` = #{departureItemId},
+            `purpose` = #{purpose},
+            <if test="status != null">`status` = #{status},</if>
+            `active_item_id` = #{activeItemId},
+            `reviewer_id` = #{reviewerId},
+            `audit_remark` = #{auditRemark},
+            `received_by` = #{receivedBy},
+            `received_at` = #{receivedAt},
+            `warehouse_ref` = #{warehouseRef},
+            `certificate_no` = #{certificateNo},
+            `certificate_token_hash` = #{certificateTokenHash},
+            <if test="certificateStatus != null">`certificate_status` = #{certificateStatus},</if>
+            `certificate_path` = #{certificatePath},
+        </trim>
+    </insert>
+
+
+    <select id="findReceivedByCertificateNo" resultMap="row">
+        SELECT <include refid="columns"/> FROM donation
+        WHERE certificate_no = #{number} AND status = 2 AND certificate_status = 2 AND is_deleted = 0
+    </select>
+    <select id="findReceivedByCertificateHash" resultMap="row">
+        SELECT <include refid="columns"/> FROM donation
+        WHERE certificate_token_hash = #{hash} AND certificate_no IS NOT NULL AND status = 2 AND certificate_status = 2 AND is_deleted = 0 LIMIT 1
+    </select>
+    <select id="pendingCertificateIds" resultType="int">
+        SELECT id FROM donation WHERE status = 2 AND certificate_status IN (1, 3) AND is_deleted = 0
+        ORDER BY updated_at, id LIMIT #{limit}
+    </select>
+    <update id="markCertificateReady">
+        UPDATE donation SET certificate_status = 2, certificate_path = #{path}
+        WHERE id = #{id} AND status = 2 AND certificate_status IN (1, 3) AND is_deleted = 0
+          AND certificate_no = #{number} AND certificate_token_hash = #{hash}
+    </update>
+    <update id="markCertificateFailed">
+        UPDATE donation SET certificate_status = 3, updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id} AND status = 2 AND certificate_status IN (1, 3) AND is_deleted = 0
+    </update>
+
+
+    <resultMap id="ledgerRow" type="edu.csu.campusloop.mapper.DonationLedgerRow" autoMapping="false">
+        <constructor>
+            <idArg column="id" javaType="java.lang.Integer"/>
+            <arg column="item_title" javaType="java.lang.String"/>
+            <arg column="club_name" javaType="java.lang.String"/>
+            <arg column="certificate_no" javaType="java.lang.String"/>
+            <arg column="warehouse_ref" javaType="java.lang.String"/>
+            <arg column="received_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+    <select id="exportUpperId" resultType="int">
+        SELECT COALESCE(MAX(id), 0) FROM donation
+    </select>
+    <select id="exportRows" resultMap="ledgerRow">
+        SELECT d.id, i.title AS item_title, c.name AS club_name,
+               d.certificate_no, d.warehouse_ref, d.received_at
+        FROM donation d JOIN item i ON i.id = d.item_id JOIN club c ON c.id = d.club_id
+        WHERE d.id &gt; #{after} AND d.id &lt;= #{upper} AND d.status = 2 AND d.is_deleted = 0
+          AND d.received_at &gt;= #{from} AND d.received_at &lt; #{until}
+        <if test="clubId != null">AND d.club_id = #{clubId}</if>
+        ORDER BY d.id LIMIT #{limit}
+    </select>
+</mapper>

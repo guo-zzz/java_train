@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.DemandMatchMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.DemandMatch" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="demand_id" property="demandId"/>
+        <result column="item_id" property="itemId"/>
+        <result column="supplier_id" property="supplierId"/>
+        <result column="source" property="source"/>
+        <result column="status" property="status"/>
+        <result column="match_reason" property="matchReason"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `demand_id`, `item_id`, `supplier_id`, `source`, `status`,
+        `match_reason`, `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `demand_match`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.DemandMatch" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `demand_match` SET
+        <trim suffixOverrides=",">
+            `demand_id` = #{demandId},
+            `item_id` = #{itemId},
+            `supplier_id` = #{supplierId},
+            <if test="source != null">`source` = #{source},</if>
+            <if test="status != null">`status` = #{status},</if>
+            `match_reason` = #{matchReason},
+        </trim>
+    </insert>
+
+
+    <update id="invalidate">
+        UPDATE demand_match SET status = 4 WHERE demand_id = #{demandId} AND status IN (0, 1, 2)
+          AND is_deleted = 0
+        <if test="keepItemId != null">AND item_id &lt;&gt; #{keepItemId}</if>
+    </update>
+    <update id="satisfy">
+        UPDATE demand_match SET status = 3 WHERE demand_id = #{demandId} AND item_id = #{itemId}
+          AND status IN (0, 1, 2) AND is_deleted = 0
+    </update>
+</mapper>

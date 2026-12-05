@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.CreditAppealMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.CreditAppeal" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="credit_log_id" property="creditLogId"/>
+        <result column="user_id" property="userId"/>
+        <result column="reason" property="reason"/>
+        <result column="status" property="status"/>
+        <result column="reviewer_id" property="reviewerId"/>
+        <result column="result" property="result"/>
+        <result column="reversal_log_id" property="reversalLogId"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `credit_log_id`, `user_id`, `reason`, `status`, `reviewer_id`,
+        `result`, `reversal_log_id`, `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `credit_appeal`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.CreditAppeal" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `credit_appeal` SET
+        <trim suffixOverrides=",">
+            `credit_log_id` = #{creditLogId},
+            `user_id` = #{userId},
+            `reason` = #{reason},
+            <if test="status != null">`status` = #{status},</if>
+            `reviewer_id` = #{reviewerId},
+            `result` = #{result},
+            `reversal_log_id` = #{reversalLogId},
+        </trim>
+    </insert>
+</mapper>

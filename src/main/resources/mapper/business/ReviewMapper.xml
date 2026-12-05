@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.ReviewMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.Review" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="order_id" property="orderId"/>
+        <result column="swap_group_id" property="swapGroupId"/>
+        <result column="from_user_id" property="fromUserId"/>
+        <result column="to_user_id" property="toUserId"/>
+        <result column="rating" property="rating"/>
+        <result column="tags_json" property="tagsJson"/>
+        <result column="content" property="content"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `order_id`, `swap_group_id`, `from_user_id`, `to_user_id`, `rating`,
+        `tags_json`, `content`, `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `review`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.Review" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `review` SET
+        <trim suffixOverrides=",">
+            `order_id` = #{orderId},
+            `swap_group_id` = #{swapGroupId},
+            `from_user_id` = #{fromUserId},
+            `to_user_id` = #{toUserId},
+            `rating` = #{rating},
+            `tags_json` = #{tagsJson},
+            `content` = #{content},
+        </trim>
+    </insert>
+</mapper>

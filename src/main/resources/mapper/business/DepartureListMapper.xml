@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.DepartureListMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.DepartureList" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="name" property="name"/>
+        <result column="deadline" property="deadline"/>
+        <result column="club_id" property="clubId"/>
+        <result column="status" property="status"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `user_id`, `name`, `deadline`, `club_id`, `status`,
+        `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `departure_list`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.DepartureList" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `departure_list` SET
+        <trim suffixOverrides=",">
+            `user_id` = #{userId},
+            `name` = #{name},
+            `deadline` = #{deadline},
+            `club_id` = #{clubId},
+            <if test="status != null">`status` = #{status},</if>
+        </trim>
+    </insert>
+
+
+    <select id="reminderIds" resultType="int">
+        SELECT id FROM departure_list
+        WHERE status = 0 AND is_deleted = 0 AND DATEDIFF(deadline, #{now}) IN (1, 3, 7)
+          AND NOT EXISTS (SELECT 1 FROM notify_outbox
+              WHERE event_key = CONCAT('departure:remind:', departure_list.id, ':', DATEDIFF(departure_list.deadline, #{now})))
+        ORDER BY deadline, id LIMIT #{limit}
+    </select>
+    <sql id="allDetailsResolved">
+        NOT EXISTS (SELECT 1 FROM departure_item
+                    WHERE list_id = departure_list.id AND status = 0 AND is_deleted = 0)
+    </sql>
+    <select id="dueResolvedIds" resultType="int">
+        SELECT id FROM departure_list WHERE status = 0 AND is_deleted = 0 AND deadline &lt;= #{now}
+          AND <include refid="allDetailsResolved"/>
+        ORDER BY deadline, id LIMIT #{limit}
+    </select>
+    <select id="findForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM departure_list WHERE id = #{id} AND is_deleted = 0 FOR UPDATE
+    </select>
+    <update id="markDueHandled">
+        UPDATE departure_list SET status = 1
+        WHERE id = #{id} AND status = 0 AND is_deleted = 0 AND deadline &lt;= #{now}
+          AND <include refid="allDetailsResolved"/>
+    </update>
+</mapper>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.CourseMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.Course" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="name" property="name"/>
+        <result column="course_code" property="courseCode"/>
+        <result column="major" property="major"/>
+        <result column="campus" property="campus"/>
+        <result column="spec_hint" property="specHint"/>
+        <result column="status" property="status"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `name`, `course_code`, `major`, `campus`, `spec_hint`,
+        `status`, `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `course`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.Course" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `course` SET
+        <trim suffixOverrides=",">
+            `name` = #{name},
+            `course_code` = #{courseCode},
+            `major` = #{major},
+            `campus` = #{campus},
+            `spec_hint` = #{specHint},
+            <if test="status != null">`status` = #{status},</if>
+        </trim>
+    </insert>
+    <select id="findEnabled" resultMap="row">
+        SELECT <include refid="columns"/> FROM course WHERE status = 1 AND is_deleted = 0 ORDER BY name, id
+    </select>
+</mapper>

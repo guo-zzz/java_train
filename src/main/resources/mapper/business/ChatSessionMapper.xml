@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.ChatSessionMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.ChatSession" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="context_type" property="contextType"/>
+        <result column="context_id" property="contextId"/>
+        <result column="user_low_id" property="userLowId"/>
+        <result column="user_high_id" property="userHighId"/>
+        <result column="status" property="status"/>
+        <result column="last_message_at" property="lastMessageAt"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `context_type`, `context_id`, `user_low_id`, `user_high_id`, `status`,
+        `last_message_at`, `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `chat_session`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.ChatSession" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `chat_session` SET
+        <trim suffixOverrides=",">
+            `context_type` = #{contextType},
+            `context_id` = #{contextId},
+            `user_low_id` = #{userLowId},
+            `user_high_id` = #{userHighId},
+            <if test="status != null">`status` = #{status},</if>
+            `last_message_at` = #{lastMessageAt},
+        </trim>
+    </insert>
+</mapper>

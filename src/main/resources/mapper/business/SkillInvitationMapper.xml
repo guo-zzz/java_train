@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.SkillInvitationMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.SkillInvitation" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="from_user_id" property="fromUserId"/>
+        <result column="to_user_id" property="toUserId"/>
+        <result column="offer_skill_id" property="offerSkillId"/>
+        <result column="target_skill_id" property="targetSkillId"/>
+        <result column="status" property="status"/>
+        <result column="from_finished" property="fromFinished"/>
+        <result column="to_finished" property="toFinished"/>
+        <result column="finished_at" property="finishedAt"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `from_user_id`, `to_user_id`, `offer_skill_id`, `target_skill_id`, `status`,
+        `from_finished`, `to_finished`, `finished_at`, `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `skill_invitation`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.SkillInvitation" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `skill_invitation` SET
+        <trim suffixOverrides=",">
+            `from_user_id` = #{fromUserId},
+            `to_user_id` = #{toUserId},
+            `offer_skill_id` = #{offerSkillId},
+            `target_skill_id` = #{targetSkillId},
+            <if test="status != null">`status` = #{status},</if>
+            <if test="fromFinished != null">`from_finished` = #{fromFinished},</if>
+            <if test="toFinished != null">`to_finished` = #{toFinished},</if>
+            `finished_at` = #{finishedAt},
+        </trim>
+    </insert>
+</mapper>

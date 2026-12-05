@@ -1,0 +1,236 @@
+package edu.csu.campusloop.service.impl;
+
+import edu.csu.campusloop.common.AuditContext;
+import edu.csu.campusloop.common.AuditLog;
+import edu.csu.campusloop.common.BizException;
+import edu.csu.campusloop.common.Idempotent;
+import edu.csu.campusloop.common.ImageValidator;
+import edu.csu.campusloop.common.OwnershipGuard;
+import edu.csu.campusloop.common.Page;
+import edu.csu.campusloop.common.PageUtils;
+import edu.csu.campusloop.common.Result;
+import edu.csu.campusloop.common.ResultCode;
+import edu.csu.campusloop.common.Role;
+import edu.csu.campusloop.common.Statuses;
+import edu.csu.campusloop.common.UserContext;
+import edu.csu.campusloop.dto.ItemIdDto;
+import edu.csu.campusloop.dto.ItemPublishDto;
+import edu.csu.campusloop.dto.ItemUpdateDto;
+import edu.csu.campusloop.entity.Item;
+import edu.csu.campusloop.mapper.CategoryMapper;
+import edu.csu.campusloop.mapper.CourseMapper;
+import edu.csu.campusloop.mapper.ItemImageMapper;
+import edu.csu.campusloop.mapper.ItemMapper;
+import edu.csu.campusloop.mapper.ItemTemplateMapper;
+import edu.csu.campusloop.mapper.SysDictMapper;
+import edu.csu.campusloop.mapper.UserMapper;
+import edu.csu.campusloop.query.ItemMyQuery;
+import edu.csu.campusloop.query.ItemSearchQuery;
+import edu.csu.campusloop.service.ItemService;
+import edu.csu.campusloop.vo.ItemDetail;
+import edu.csu.campusloop.vo.ItemPublishView;
+import edu.csu.campusloop.vo.ItemSummary;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class ItemServiceImpl implements ItemService {
+    private static final BigDecimal MAX_PRICE = new BigDecimal("99999999.99");
+    private static final int PENDING = Statuses.Item.PENDING.code();
+    private final ItemMapper items;
+    private final ItemImageMapper images;
+    private final ItemImageService itemImages;
+    private final ImageValidator validator;
+    private final OwnershipGuard ownership;
+    private final UserMapper users;
+    private final CategoryMapper categories;
+    private final CourseMapper courses;
+    private final ItemTemplateMapper templates;
+    private final SysDictMapper dictionary;
+
+    public ItemServiceImpl(ItemMapper items, ItemImageMapper images, ItemImageService itemImages,
+                           ImageValidator validator, OwnershipGuard ownership, UserMapper users,
+                           CategoryMapper categories, CourseMapper courses, ItemTemplateMapper templates,
+                           SysDictMapper dictionary) {
+        this.items = items;
+        this.images = images;
+        this.itemImages = itemImages;
+        this.validator = validator;
+        this.ownership = ownership;
+        this.users = users;
+        this.categories = categories;
+        this.courses = courses;
+        this.templates = templates;
+        this.dictionary = dictionary;
+    }
+
+    @Override
+    @Idempotent(api = "API-004")
+    @AuditLog(operation = "item.publish", bizType = "item")
+    @Transactional(rollbackFor = Exception.class)
+    public Result<ItemPublishView> publish(ItemPublishDto input) {
+        var user = ownership.requireVerifiedStudent();
+        validator.validateCount(0, count(input.images()));
+        var credit = users.creditBalance(user.userId());
+        BizException.isTrue(credit != null && credit >= 60, ResultCode.CREDIT_RESTRICTED);
+        var item = checked(input, user.userId());
+        BizException.isTrue(items.insert(item) == 1, ResultCode.SYSTEM_ERROR);
+        itemImages.persist(item.id, List.of(), List.of(), input.images());
+        AuditContext.change(item.id, null, PENDING, null);
+        return Result.ok(new ItemPublishView(item.id, PENDING));
+    }
+
+    @Override
+    @Idempotent(api = "API-005")
+    @AuditLog(operation = "item.update", bizType = "item")
+    @Transactional(rollbackFor = Exception.class)
+    public Result<ItemPublishView> update(ItemUpdateDto input) {
+        ownership.requireVerifiedStudent();
+        var kept = input.keepImageIds() == null ? List.<Integer>of() : input.keepImageIds();
+        validator.validateCount(kept.size(), count(input.images()));
+        var previous = ownEditable(input.itemId());
+        var current = images.findActive(previous.id);
+        itemImages.validateRetention(current, kept);
+        var item = checked(new ItemPublishDto(input.title(), input.categoryId(), input.courseId(), input.specKey(),
+                input.conditionLevel(), input.tradeMode(), input.campus(), input.images(), input.expectItem(),
+                input.price(), input.tradePlace(), input.description(), input.templateId()), previous.ownerId);
+        item.id = previous.id;
+
+        BizException.isTrue(items.updateSubmission(item, previous.status) == 1, ResultCode.INVALID_STATE);
+        itemImages.persist(previous.id, kept, current, input.images());
+        AuditContext.change(previous.id, previous.status, PENDING, null);
+        return Result.ok(new ItemPublishView(previous.id, PENDING));
+    }
+
+    @Override
+    @Idempotent(api = "API-007")
+    @AuditLog(operation = "item.delete", bizType = "item")
+    @Transactional(rollbackFor = Exception.class)
+    public Result<Boolean> delete(ItemIdDto input) {
+        var item = ownEditable(input.itemId());
+        BizException.isTrue(!items.hasActiveTrade(item.id) &&
+                items.softDelete(item.id, item.ownerId, item.status) == 1, ResultCode.INVALID_STATE);
+        AuditContext.change(item.id, 0, 1, null);
+        return Result.ok(true);
+    }
+
+    @Override
+    public Result<ItemDetail> detail(ItemIdDto input) {
+        var item = items.findById(input.itemId());
+        BizException.isTrue(item != null, ResultCode.NOT_FOUND);
+        var caller = UserContext.current();
+        BizException.isTrue(item.status == Statuses.Item.LIVE.code() ||
+                caller != null && (caller.role() == Role.ADMIN || caller.userId().equals(item.ownerId)),
+                ResultCode.NOT_FOUND);
+        var owner = users.findById(item.ownerId);
+        BizException.isTrue(owner != null, ResultCode.NOT_FOUND);
+        var paths = images.findActive(item.id).stream().map(image -> image.filePath).toList();
+        return Result.ok(new ItemDetail(item.id, item.title, item.categoryId, item.courseId, item.specKey,
+                item.conditionLevel, item.tradeMode, item.price, item.expectItem, item.campus, item.tradePlace,
+                item.description, paths, item.status, owner.publicAlias, creditLevel(owner.creditScore)));
+    }
+
+    @Override
+    public Result<Page<ItemSummary>> my(ItemMyQuery query) {
+        Integer ownerId = UserContext.require().userId();
+        Integer status = query.getStatus();
+        BizException.isTrue(status == null || status >= PENDING && status <= Statuses.Item.REJECTED.code(),
+                ResultCode.PARAM_ERROR);
+        return Result.ok(PageUtils.load(items.countMine(ownerId, status), query,
+                () -> summaries(items.findMine(ownerId, status, PageUtils.offset(query), PageUtils.pageSize(query)))));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Result<Page<ItemSummary>> search(ItemSearchQuery query) {
+        BizException.isTrue(query.getPriceMin() == null || query.getPriceMin().signum() >= 0, ResultCode.PARAM_ERROR);
+        BizException.isTrue(query.getPriceMax() == null || query.getPriceMax().signum() >= 0, ResultCode.PARAM_ERROR);
+        BizException.isTrue(query.getPriceMin() == null || query.getPriceMax() == null ||
+                query.getPriceMin().compareTo(query.getPriceMax()) <= 0, ResultCode.PARAM_ERROR);
+        return Result.ok(PageUtils.load(items.countPublic(query), query,
+                () -> summaries(items.findPublic(query, PageUtils.offset(query), PageUtils.pageSize(query)))));
+    }
+
+    private List<ItemSummary> summaries(List<Item> rows) {
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        var covers = images.findCovers(rows.stream().map(item -> item.id).toList()).stream()
+                .collect(Collectors.toMap(image -> image.itemId, image -> image.filePath));
+        return rows.stream().map(row -> new ItemSummary(row.id, row.title, covers.get(row.id), row.conditionLevel,
+                row.tradeMode, row.price, row.expectItem, row.campus, row.status, row.createdAt)).toList();
+    }
+
+    private Item ownEditable(Integer id) {
+        var item = items.findForUpdate(id);
+        BizException.isTrue(item != null, ResultCode.NOT_FOUND);
+        ownership.requireOwner(item.ownerId, "item");
+        BizException.isTrue(item.status != Statuses.Item.LOCKED.code() && item.status != Statuses.Item.COMPLETE.code()
+                && item.lockType == null && item.lockRefId == null, ResultCode.INVALID_STATE);
+        return item;
+    }
+
+    private Item checked(ItemPublishDto input, Integer ownerId) {
+        var category = categories.findById(input.categoryId());
+        BizException.isTrue(category != null && category.status == Statuses.Category.ENABLED.code(), ResultCode.PARAM_ERROR);
+        if (input.courseId() != null) {
+            var course = courses.findById(input.courseId());
+            BizException.isTrue(course != null && course.status == Statuses.Course.ENABLED.code(), ResultCode.PARAM_ERROR);
+        }
+        if (input.templateId() != null) {
+            var template = templates.findById(input.templateId());
+            BizException.isTrue(template != null && template.status == Statuses.Template.ENABLED.code(), ResultCode.PARAM_ERROR);
+        }
+        BizException.isTrue(dictionary.findEnabled("condition", input.conditionLevel()) != null &&
+                dictionary.findEnabled("campus", input.campus()) != null, ResultCode.PARAM_ERROR);
+
+        String expect = optional(input.expectItem());
+        BigDecimal price = input.price();
+        switch (input.tradeMode()) {
+            case "exchange" -> {
+                BizException.isTrue(expect != null, ResultCode.PARAM_ERROR);
+                BizException.isTrue(price == null, ResultCode.INVALID_AMOUNT);
+            }
+            case "consign" -> BizException.isTrue(price != null && price.signum() > 0 && price.scale() <= 2 &&
+                    price.compareTo(MAX_PRICE) <= 0, ResultCode.INVALID_AMOUNT);
+            default -> throw new BizException(ResultCode.PARAM_ERROR);
+        }
+        var item = new Item();
+        item.ownerId = ownerId;
+        item.categoryId = input.categoryId();
+        item.courseId = input.courseId();
+        item.templateId = input.templateId();
+        item.title = input.title().strip();
+        BizException.isTrue(item.title.length() >= 4, ResultCode.PARAM_ERROR);
+        item.specKey = input.specKey().strip();
+        item.conditionLevel = input.conditionLevel();
+        item.tradeMode = input.tradeMode();
+        item.expectItem = expect;
+        item.price = price;
+        item.campus = input.campus();
+        item.tradePlace = optional(input.tradePlace());
+        item.description = optional(input.description());
+        item.status = PENDING;
+        return item;
+    }
+
+    private static int count(List<?> items) {
+        return items == null ? 0 : items.size();
+    }
+
+    private static String optional(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    private static String creditLevel(Integer score) {
+        Objects.requireNonNull(score);
+        if (score >= 120) return "excellent";
+        if (score >= 90) return "good";
+        if (score >= 60) return "normal";
+        return "limited";
+    }
+}

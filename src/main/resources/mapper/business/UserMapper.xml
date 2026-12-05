@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.UserMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.User" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="username" property="username"/>
+        <result column="public_alias" property="publicAlias"/>
+        <result column="password_hash" property="passwordHash"/>
+        <result column="email" property="email"/>
+        <result column="student_no" property="studentNo"/>
+        <result column="real_name" property="realName"/>
+        <result column="role" property="role"/>
+        <result column="campus" property="campus"/>
+        <result column="club_id" property="clubId"/>
+        <result column="phone" property="phone"/>
+        <result column="avatar_path" property="avatarPath"/>
+        <result column="credit_score" property="creditScore"/>
+        <result column="verify_status" property="verifyStatus"/>
+        <result column="status" property="status"/>
+        <result column="failed_count" property="failedCount"/>
+        <result column="locked_until" property="lockedUntil"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `username`, `public_alias`, `password_hash`, `email`, `student_no`,
+        `real_name`, `role`, `campus`, `club_id`, `phone`, `avatar_path`,
+        `credit_score`, `verify_status`, `status`, `failed_count`, `locked_until`, `created_at`,
+        `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `user`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.User" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `user` SET
+        <trim suffixOverrides=",">
+            `username` = #{username},
+            `public_alias` = #{publicAlias},
+            `password_hash` = #{passwordHash},
+            `email` = #{email},
+            `student_no` = #{studentNo},
+            `real_name` = #{realName},
+            `role` = #{role},
+            `campus` = #{campus},
+            `club_id` = #{clubId},
+            `phone` = #{phone},
+            `avatar_path` = #{avatarPath},
+            <if test="creditScore != null">`credit_score` = #{creditScore},</if>
+            <if test="verifyStatus != null">`verify_status` = #{verifyStatus},</if>
+            <if test="status != null">`status` = #{status},</if>
+            <if test="failedCount != null">`failed_count` = #{failedCount},</if>
+            `locked_until` = #{lockedUntil},
+        </trim>
+    </insert>
+
+
+    <select id="findSessionUser" resultMap="row">
+        SELECT id, role, campus, club_id, verify_status, status FROM `user`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <select id="findByUsernameForUpdate" resultMap="row">
+        SELECT id, username, password_hash, role, campus, club_id, credit_score, verify_status,
+               status, failed_count, locked_until
+        FROM `user` WHERE username = #{username} AND is_deleted = 0 FOR UPDATE
+    </select>
+    <update id="recordLogin">
+        UPDATE `user` SET failed_count = #{failedCount}, locked_until = #{lockedUntil}
+        WHERE id = #{id} AND status = 1 AND is_deleted = 0
+    </update>
+    <update id="submitVerification">
+        UPDATE `user` SET real_name = #{realName}, student_no = #{studentNo}, verify_status = #{pending}
+        WHERE id = #{id} AND role = 'student' AND status = 1 AND is_deleted = 0 AND verify_status = #{previous}
+    </update>
+
+
+    <update id="addCredit">
+        UPDATE `user` SET credit_score = credit_score + #{delta} WHERE id = #{id} AND is_deleted = 0
+    </update>
+    <select id="creditBalance" resultType="int">
+        SELECT credit_score FROM `user` WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <select id="activeClubUsers" resultType="int">
+        SELECT id FROM `user` WHERE club_id = #{clubId} AND role = 'club' AND status = 1 AND is_deleted = 0
+        ORDER BY id
+    </select>
+
+
+    <select id="activeAdmins" resultType="int">
+        SELECT id FROM `user` WHERE role = 'admin' AND status = 1 AND is_deleted = 0 ORDER BY id
+    </select>
+</mapper>

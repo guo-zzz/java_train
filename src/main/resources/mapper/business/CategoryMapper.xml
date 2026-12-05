@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.CategoryMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.Category" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="parent_id" property="parentId"/>
+        <result column="name" property="name"/>
+        <result column="sort_no" property="sortNo"/>
+        <result column="status" property="status"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `parent_id`, `name`, `sort_no`, `status`, `created_at`,
+        `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `category`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.Category" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `category` SET
+        <trim suffixOverrides=",">
+            `parent_id` = #{parentId},
+            `name` = #{name},
+            <if test="sortNo != null">`sort_no` = #{sortNo},</if>
+            <if test="status != null">`status` = #{status},</if>
+        </trim>
+    </insert>
+    <select id="findEnabled" resultMap="row">
+        SELECT <include refid="columns"/> FROM category WHERE status = 1 AND is_deleted = 0
+        ORDER BY parent_id IS NOT NULL, parent_id, sort_no, id
+    </select>
+</mapper>

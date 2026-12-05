@@ -1,0 +1,10 @@
+<c:if test="${not empty pagerStatus}"><c:param name="status" value="${pagerStatus}"/></c:if>
+<c:if test="${not empty pagerNotifyType}"><c:param name="notifyType" value="${pagerNotifyType}"/></c:if>
+<c:if test="${not empty filters.keyword}"><c:param name="keyword" value="${filters.keyword}"/></c:if>
+<c:if test="${not empty filters.categoryId}"><c:param name="categoryId" value="${filters.categoryId}"/></c:if>
+<c:if test="${not empty filters.campus}"><c:param name="campus" value="${filters.campus}"/></c:if>
+<c:if test="${not empty filters.conditionLevel}"><c:param name="conditionLevel" value="${filters.conditionLevel}"/></c:if>
+<c:if test="${not empty filters.tradeMode}"><c:param name="tradeMode" value="${filters.tradeMode}"/></c:if>
+<c:if test="${not empty filters.priceMin}"><c:param name="priceMin" value="${filters.priceMin}"/></c:if>
+<c:if test="${not empty filters.priceMax}"><c:param name="priceMax" value="${filters.priceMax}"/></c:if>
+<c:if test="${not empty filters.sort}"><c:param name="sort" value="${filters.sort}"/></c:if>

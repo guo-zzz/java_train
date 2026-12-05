@@ -1,0 +1,163 @@
+Campus Loop WAR acceptance | 2026-11-29 17:15:26 +08:00
+Project: D:\work\campus-loop
+
+Apache Maven 3.10.2 (61b8bc355f4c4325463c22aa9afe4e7811a290f8)
+Maven home: D:\DevTools\apache-maven-3.10.2
+Java version: 25.0.5.1, vendor: Eclipse Adoptium, runtime: D:\DevTools\jdk-25.0.5.1+2
+Default locale: zh_CN, platform encoding: UTF-8, time zone: GMT+08:00
+OS name: "windows 11", version: "10.0", arch: "amd64", family: "windows"
+> mvn dependency:tree -DoutputFile=verification/dependency-tree.txt -DoutputEncoding=UTF-8 (Maven local cache; offline mode)
+[INFO] Scanning for projects...
+[INFO] Loaded 24675 auto-discovered prefixes for remote repository central (prefixes-central.txt)
+[INFO] 
+[INFO] ------------------------< edu.csu:campus-loop >-------------------------
+[INFO] Building campus-loop 0.1.0-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ war ]---------------------------------
+[INFO] 
+[INFO] --- dependency:3.10.0:tree (default-cli) @ campus-loop ---
+[INFO] Wrote dependency tree to: D:\work\campus-loop\verification\dependency-tree.txt
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  1.262 s
+[INFO] Finished at: 2026-11-29T17:15:28+08:00
+[INFO] ------------------------------------------------------------------------
+> mvn clean package (Maven local cache; offline mode)
+[INFO] Scanning for projects...
+[INFO] Loaded 24675 auto-discovered prefixes for remote repository central (prefixes-central.txt)
+[INFO] 
+[INFO] ------------------------< edu.csu:campus-loop >-------------------------
+[INFO] Building campus-loop 0.1.0-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ war ]---------------------------------
+[INFO] 
+[INFO] --- clean:3.5.0:clean (default-clean) @ campus-loop ---
+[INFO] Deleting D:\work\campus-loop\target
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ campus-loop ---
+[INFO] Copying 4 resources from src\main\resources to target\classes
+[INFO] Copying 4 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ campus-loop ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 14 source files with javac [debug parameters release 25] to target\classes
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ campus-loop ---
+[INFO] skip non existing resourceDirectory D:\work\campus-loop\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ campus-loop ---
+[INFO] No sources to compile
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ campus-loop ---
+[INFO] No tests to run.
+[INFO] 
+[INFO] --- war:3.5.1:war (default-war) @ campus-loop ---
+[INFO] Packaging webapp
+[INFO] Assembling webapp [campus-loop] in [D:\work\campus-loop\target\campus-loop]
+[INFO] Processing war project
+[INFO] Copying webapp resources [D:\work\campus-loop\src\main\webapp]
+[INFO] Building war: D:\work\campus-loop\target\campus-loop.war
+[INFO] 
+[INFO] --- spring-boot:4.1.1:repackage (repackage) @ campus-loop ---
+[INFO] Replacing main artifact D:\work\campus-loop\target\campus-loop.war with repackaged archive, adding nested dependencies in BOOT-INF/.
+[INFO] The original artifact has been renamed to D:\work\campus-loop\target\campus-loop.war.original
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  4.408 s
+[INFO] Finished at: 2026-11-29T17:15:33+08:00
+[INFO] ------------------------------------------------------------------------
+WAR SHA256: 87B00E26C00B2B216A537777875DDADEAE56921CC1AD91F8EFDDF44F250851A2
+WAR: org/springframework/boot/loader/launch/WarLauncher.class
+WAR: WEB-INF/jsp/index.jsp
+WAR: WEB-INF/classes/static/css/app.css
+WAR: WEB-INF/classes/mapper/system/HealthMapper.xml
+WAR: WEB-INF/lib/tomcat-embed-jasper-11.0.24.jar
+WAR: WEB-INF/lib/mybatis-spring-boot-starter-4.1.0.jar
+WAR: WEB-INF/lib/HikariCP-7.0.2.jar
+WAR: WEB-INF/lib/angus-mail-2.0.5.jar
+WAR: WEB-INF/lib/aspectjweaver-1.9.25.1.jar
+WAR: WEB-INF/lib/core-3.5.4.jar
+WAR: WEB-INF/lib/hibernate-validator-9.1.3.Final.jar
+WAR: WEB-INF/lib/jackson-databind-3.1.5.jar
+WAR: WEB-INF/lib/jakarta.servlet.jsp.jstl-3.0.1.jar
+WAR: WEB-INF/lib/jakarta.servlet.jsp.jstl-api-3.0.2.jar
+WAR: WEB-INF/lib/lettuce-core-7.5.2.RELEASE.jar
+WAR: WEB-INF/lib/mybatis-3.5.19.jar
+WAR: WEB-INF/lib/mysql-connector-j-9.7.0.jar
+WAR: WEB-INF/lib/pdfbox-3.0.8.jar
+WAR: WEB-INF/lib/pdfbox-io-3.0.8.jar
+WAR: WEB-INF/lib/poi-ooxml-6.0.0.jar
+WAR: WEB-INF/lib/poi-ooxml-lite-6.0.0.jar
+WAR: WEB-INF/lib/spring-security-crypto-7.1.1.jar
+WAR: WEB-INF/lib/tomcat-embed-core-11.0.24.jar
+WAR: WEB-INF/lib/tomcat-embed-el-11.0.24.jar
+WAR contains Jasper and Tomcat Servlet/EL implementations without standalone API or test jars.
+
+Starting isolated loopback MySQL and Redis instances.
+MySQL version / charset / collation / engine: 8.4.13	utf8mb4	utf8mb4_0900_ai_ci	InnoDB
+2026-11-29T09:15:37.337197Z 0 [System] [MY-015150] [Server] Server version with update: '8.4.13.1'
+redis_version:7.4.11 | authenticated PING => PONG
+
+> java -jar target/campus-loop.war (dev profile)
+GET /api/health => HTTP 200 {"code":0,"msg":"操作成功","data":{"status":"UP"}}
+ :: Spring Boot ::                (v4.1.1)
+2026-11-29T17:15:40.790+08:00  INFO 13984 --- [campus-loop] [           main] e.csu.campusloop.CampusLoopApplication   : Starting CampusLoopApplication v0.1.0-SNAPSHOT using Java 25.0.5.1 with PID 13984 (D:\work\campus-loop\target\campus-loop.war started by 35280 in D:\work\campus-loop)
+2026-11-29T17:15:40.811+08:00  INFO 13984 --- [campus-loop] [           main] e.csu.campusloop.CampusLoopApplication   : The following 1 profile is active: "dev"
+2026-11-29T17:15:41.883+08:00  INFO 13984 --- [campus-loop] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.24]
+2026-11-29T17:15:44.917+08:00  INFO 13984 --- [campus-loop] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 10658 (http) with context path '/'
+2026-11-29T17:15:44.934+08:00  INFO 13984 --- [campus-loop] [           main] e.csu.campusloop.CampusLoopApplication   : Started CampusLoopApplication in 4.614 seconds (process running for 4.993)
+GET / => HTTP 200, text/html; charset=UTF-8, <h1>校园闲置互助流转平台</h1> (JSTL c:out)
+GET /css/app.css => HTTP 200, text/css, 212 characters
+GET /WEB-INF/jsp/index.jsp => HTTP 404
+Startup accepted the three configured directories and removed the write probes.
+
+Font: C:/Windows/Fonts/NotoSansSC-VF.ttf | SHA256: 763146584CF0710223441356B4395E279021B0806C196614377A7A0174AE074A
+> java -Djava.awt.headless=true -cp "WEB-INF/lib/*" verification/WarComponentSmoke.java <font>
+17:15:49.351 [main] INFO org.hibernate.validator.internal.util.Version -- HV000001: Hibernate Validator 9.1.3.Final
+Bean Validation: @NotBlank rejected a blank label
+Spring AOP: AspectJ @Before advice invoked through a proxy
+Lettuce: Redis PING returned PONG
+Mail: UTF-8 MIME round trip and SMTP provider org.eclipse.angus.mail.smtp.SMTPTransport
+BCrypt: correct password matched and incorrect password was rejected
+17:15:55.547 [main] WARN org.apache.fontbox.ttf.CmapSubtable -- Format 14 cmap table is not supported and will be ignored
+PDFBox: AABQFL+NotoSansSC-Thin embedded, CJK text matched and rendered
+POI: XLSX round trip preserved the Chinese worksheet and cell value
+ZXing: QR encoding and decoding round trip passed
+Isolated Redis stopped; database health remains available.
+GET /api/health => HTTP 200 {"code":0,"msg":"操作成功","data":{"status":"UP"}}
+Isolated MySQL stopped while the application was running.
+GET /api/health => HTTP 200 {"code":3002,"msg":"依赖服务暂不可用，请稍后重试","data":{"status":"DOWN"}}
+
+> java -jar target/campus-loop.war (test profile, missing backup directory)
+Process exit 1: Caused by: java.lang.IllegalStateException: campus-loop.storage.backup must point to an existing absolute directory
+
+> java -jar target/campus-loop.war (default prod profile, external YAML)
+GET /api/health => HTTP 200 {"code":3002,"msg":"依赖服务暂不可用，请稍后重试","data":{"status":"DOWN"}}
+ :: Spring Boot ::                (v4.1.1)
+2026-11-29T17:16:07.941+08:00  INFO 31328 --- [campus-loop] [           main] e.csu.campusloop.CampusLoopApplication   : Starting CampusLoopApplication v0.1.0-SNAPSHOT using Java 25.0.5.1 with PID 31328 (D:\work\campus-loop\target\campus-loop.war started by 35280 in D:\work\campus-loop)
+2026-11-29T17:16:07.946+08:00  INFO 31328 --- [campus-loop] [           main] e.csu.campusloop.CampusLoopApplication   : No active profile set, falling back to 1 default profile: "prod"
+2026-11-29T17:16:08.988+08:00  INFO 31328 --- [campus-loop] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.24]
+2026-11-29T17:16:12.037+08:00  INFO 31328 --- [campus-loop] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 3697 (http) with context path '/'
+2026-11-29T17:16:12.053+08:00  INFO 31328 --- [campus-loop] [           main] e.csu.campusloop.CampusLoopApplication   : Started CampusLoopApplication in 4.604 seconds (process running for 4.971)
+Prod startup used the external YAML for all three directory paths and for the nonempty log file.
+Isolated MySQL restarted while the application was running.
+GET /api/health => HTTP 200 {"code":0,"msg":"操作成功","data":{"status":"UP"}}
+
+PASS: Maven dependency resolution and packaging, final executable WAR, database-backed MyBatis health, JSP/JSTL, CSS, external configuration and packaged component probes.
+
+Foundation acceptance (Java 25, MySQL 8.4.13, isolated database)
+PASS: maven package and packaged WAR startup, /api/health and JSP-bound CSRF token.
+PASS: 34 explicit resultMaps / 419 fields; 40 ResultCode entries.
+PASS: FoundationSmoke.java HTTP signatures, single Result, pagination, login, CSRF, authorization, file errors and file streaming.
+PASS: MySQL idempotency including conflict, first verification snapshot, critical audit rollback with injected DB error, Redis fallback.
+PASS: JPG/PNG/WebP decoding; MySQL gate, bounded jobs, per-row failure isolation, outbox retry, day statistics.
+WAR SHA256 BDE2385D56A032A284FA386E6A0992EC18BAD0444333381D94D3FD71172D6228
+
+File workflow acceptance (Java 25, MySQL 8.4.13, isolated database)
+PASS: API-004/API-005 multipart, real WebP, JPG/PNG decode, size/count/MIME/extension and directory-traversal rejection.
+PASS: sort_no cover, retained/archived images, forced publish/edit rollback with no new files, logical deletion preserves evidence.
+PASS: authorized PDF generation and public verification, order/swap PNG and statistics/log/ledger XLSX with JSON errors.
+PASS: existing foundation acceptance in interpreted mode after a host JIT crash, and packaged WAR startup.
+WAR SHA256 D1857AEC33E000C115687016CD7932C19A202A7E2A47F7657CF6E50A09478623

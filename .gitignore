@@ -1,0 +1,9 @@
+/target/
+/logs/
+/upload/
+/certificate/
+/backup/
+/config/application*.yml
+/config/application*.yaml
+/config/application*.properties
+!/config/application-prod.example.yml

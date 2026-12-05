@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.StatDailyMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.StatDaily" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="stat_date" property="statDate"/>
+        <result column="campus" property="campus"/>
+        <result column="dimension" property="dimension"/>
+        <result column="dimension_key" property="dimensionKey"/>
+        <result column="publish_count" property="publishCount"/>
+        <result column="complete_count" property="completeCount"/>
+        <result column="donation_count" property="donationCount"/>
+        <result column="breach_count" property="breachCount"/>
+        <result column="demand_count" property="demandCount"/>
+        <result column="responded_count" property="respondedCount"/>
+        <result column="response_seconds_sum" property="responseSecondsSum"/>
+        <result column="appointment_count" property="appointmentCount"/>
+        <result column="appointment_complete_count" property="appointmentCompleteCount"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `stat_date`, `campus`, `dimension`, `dimension_key`, `publish_count`,
+        `complete_count`, `donation_count`, `breach_count`, `demand_count`, `responded_count`, `response_seconds_sum`,
+        `appointment_count`, `appointment_complete_count`, `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `stat_daily`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.StatDaily" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `stat_daily` SET
+        <trim suffixOverrides=",">
+            `stat_date` = #{statDate},
+            `campus` = #{campus},
+            <if test="dimension != null">`dimension` = #{dimension},</if>
+            <if test="dimensionKey != null">`dimension_key` = #{dimensionKey},</if>
+            <if test="publishCount != null">`publish_count` = #{publishCount},</if>
+            <if test="completeCount != null">`complete_count` = #{completeCount},</if>
+            <if test="donationCount != null">`donation_count` = #{donationCount},</if>
+            <if test="breachCount != null">`breach_count` = #{breachCount},</if>
+            <if test="demandCount != null">`demand_count` = #{demandCount},</if>
+            <if test="respondedCount != null">`responded_count` = #{respondedCount},</if>
+            <if test="responseSecondsSum != null">`response_seconds_sum` = #{responseSecondsSum},</if>
+            <if test="appointmentCount != null">`appointment_count` = #{appointmentCount},</if>
+            <if test="appointmentCompleteCount != null">`appointment_complete_count` = #{appointmentCompleteCount},</if>
+        </trim>
+    </insert>
+
+
+    <update id="resetDay">
+        UPDATE stat_daily SET publish_count = 0, complete_count = 0, donation_count = 0, breach_count = 0,
+            demand_count = 0, responded_count = 0, response_seconds_sum = 0, appointment_count = 0,
+            appointment_complete_count = 0 WHERE stat_date = #{day}
+    </update>
+    <insert id="aggregateDay">
+        INSERT INTO stat_daily (stat_date, campus, dimension, dimension_key, publish_count, complete_count,
+            donation_count, breach_count, demand_count, responded_count, response_seconds_sum,
+            appointment_count, appointment_complete_count)
+        WITH period AS (SELECT date(#{day}) AS day_start, DATE_ADD(date(#{day}), INTERVAL 1 DAY) AS day_end),
+        facts AS (
+            SELECT i.campus, i.category_id, i.trade_mode, 'publish' AS kind, 0 AS seconds
+            FROM item i CROSS JOIN period p WHERE i.is_deleted = 0 AND i.status IN (1, 2, 3, 4)
+              AND i.created_at &gt;= p.day_start AND i.created_at &lt; p.day_end
+            UNION ALL
+            SELECT i.campus, i.category_id, o.trade_mode, 'complete', 0
+            FROM exchange_order o JOIN item i ON i.id = o.item_id CROSS JOIN period p
+            WHERE o.is_deleted = 0 AND o.order_status = 3 AND o.finished_at &gt;= p.day_start AND o.finished_at &lt; p.day_end
+            UNION ALL
+            SELECT s.campus, NULL, 'swap', 'complete', 0
+            FROM swap_group s CROSS JOIN period p
+            WHERE s.is_deleted = 0 AND s.status = 3 AND s.finished_at &gt;= p.day_start AND s.finished_at &lt; p.day_end
+            UNION ALL
+            SELECT i.campus, i.category_id, 'donation', 'donation', 0
+            FROM donation d JOIN item i ON i.id = d.item_id CROSS JOIN period p
+            WHERE d.is_deleted = 0 AND d.status = 2 AND d.received_at &gt;= p.day_start AND d.received_at &lt; p.day_end
+            UNION ALL
+            SELECT i.campus, i.category_id, o.trade_mode, 'breach', 0
+            FROM exchange_order o JOIN item i ON i.id = o.item_id CROSS JOIN period p
+            WHERE o.is_deleted = 0 AND o.order_status = 5 AND o.updated_at &gt;= p.day_start AND o.updated_at &lt; p.day_end
+            UNION ALL
+            SELECT d.campus, d.category_id, NULL, IF(d.first_response_at IS NULL, 'demand', 'responded'),
+                   COALESCE(TIMESTAMPDIFF(SECOND, d.created_at, d.first_response_at), 0)
+            FROM demand d CROSS JOIN period p
+            WHERE d.is_deleted = 0 AND d.status IN (1, 2, 3, 4) AND d.created_at &gt;= p.day_start AND d.created_at &lt; p.day_end
+            UNION ALL
+            SELECT i.campus, i.category_id, o.trade_mode, IF(o.order_status = 3, 'appointment_done', 'appointment'), 0
+            FROM exchange_order o JOIN item i ON i.id = o.item_id CROSS JOIN period p
+            WHERE o.is_deleted = 0 AND o.order_status IN (2, 3, 4, 5)
+              AND o.appointment_from_ok = 1 AND o.appointment_to_ok = 1
+              AND o.appointment_at &gt;= p.day_start AND o.appointment_at &lt; p.day_end
+            UNION ALL
+            SELECT s.campus, NULL, 'swap', IF(s.status = 3, 'appointment_done', 'appointment'), 0
+            FROM swap_group s CROSS JOIN period p
+            WHERE s.is_deleted = 0 AND s.status IN (2, 3, 4)
+              AND s.appointment_at &gt;= p.day_start AND s.appointment_at &lt; p.day_end
+            UNION ALL
+            SELECT dict_code, NULL, NULL, 'campus', 0 FROM sys_dict
+            WHERE dict_type = 'campus' AND status = 1 AND is_deleted = 0
+        ),
+        dimensions AS (
+            SELECT campus, 'total' AS dimension, 'ALL' AS dimension_key, kind, seconds FROM facts
+            UNION ALL SELECT campus, 'category', CAST(category_id AS CHAR), kind, seconds FROM facts WHERE category_id IS NOT NULL
+            UNION ALL SELECT campus, 'mode', trade_mode, kind, seconds FROM facts WHERE trade_mode IS NOT NULL
+        )
+        SELECT d.day, d.campus, d.dimension, d.dimension_key, d.published, d.completed, d.donated, d.breached,
+               d.demanded, d.responded, d.seconds_sum, d.appointments, d.appointments_done
+        FROM (
+            SELECT #{day} AS day, IF(e.scope = 1, 'ALL', f.campus) AS campus, f.dimension, f.dimension_key,
+                SUM(f.kind = 'publish') AS published, SUM(f.kind = 'complete') AS completed,
+                SUM(f.kind = 'donation') AS donated, SUM(f.kind = 'breach') AS breached,
+                SUM(f.kind IN ('demand', 'responded')) AS demanded, SUM(f.kind = 'responded') AS responded,
+                SUM(f.seconds) AS seconds_sum, SUM(f.kind IN ('appointment', 'appointment_done')) AS appointments,
+                SUM(f.kind = 'appointment_done') AS appointments_done
+            FROM dimensions f CROSS JOIN (SELECT 0 AS scope UNION ALL SELECT 1) e
+            GROUP BY IF(e.scope = 1, 'ALL', f.campus), f.dimension, f.dimension_key
+        ) d
+        ON DUPLICATE KEY UPDATE publish_count = d.published, complete_count = d.completed, donation_count = d.donated,
+            breach_count = d.breached, demand_count = d.demanded, responded_count = d.responded, response_seconds_sum = d.seconds_sum,
+            appointment_count = d.appointments, appointment_complete_count = d.appointments_done, is_deleted = 0
+    </insert>
+
+
+    <select id="exportUpperId" resultType="int">
+        SELECT COALESCE(MAX(id), 0) FROM stat_daily
+    </select>
+    <select id="exportRows" resultMap="row">
+        SELECT <include refid="columns"/> FROM stat_daily
+        WHERE id &gt; #{after} AND id &lt;= #{upper} AND stat_date BETWEEN #{from} AND #{to}
+          AND campus = #{campus} AND is_deleted = 0
+        ORDER BY id LIMIT #{limit}
+    </select>
+    <select id="trend" resultMap="row">
+        SELECT <include refid="columns"/> FROM stat_daily
+        WHERE stat_date BETWEEN #{from} AND #{to} AND campus = #{campus} AND is_deleted = 0
+          AND dimension IN ('total', 'category', 'mode')
+        ORDER BY stat_date, dimension, dimension_key
+    </select>
+</mapper>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.ActivityMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.Activity" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="title" property="title"/>
+        <result column="creator_id" property="creatorId"/>
+        <result column="club_id" property="clubId"/>
+        <result column="campus" property="campus"/>
+        <result column="location" property="location"/>
+        <result column="start_at" property="startAt"/>
+        <result column="end_at" property="endAt"/>
+        <result column="quota" property="quota"/>
+        <result column="joined_count" property="joinedCount"/>
+        <result column="status" property="status"/>
+        <result column="description" property="description"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `title`, `creator_id`, `club_id`, `campus`, `location`,
+        `start_at`, `end_at`, `quota`, `joined_count`, `status`, `description`,
+        `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `activity`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.Activity" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `activity` SET
+        <trim suffixOverrides=",">
+            `title` = #{title},
+            `creator_id` = #{creatorId},
+            `club_id` = #{clubId},
+            `campus` = #{campus},
+            `location` = #{location},
+            `start_at` = #{startAt},
+            `end_at` = #{endAt},
+            `quota` = #{quota},
+            <if test="joinedCount != null">`joined_count` = #{joinedCount},</if>
+            <if test="status != null">`status` = #{status},</if>
+            `description` = #{description},
+        </trim>
+    </insert>
+</mapper>

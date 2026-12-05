@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.NotifyMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.Notify" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="notify_type" property="notifyType"/>
+        <result column="biz_type" property="bizType"/>
+        <result column="biz_id" property="bizId"/>
+        <result column="title" property="title"/>
+        <result column="content" property="content"/>
+        <result column="event_key" property="eventKey"/>
+        <result column="is_read" property="isRead"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `user_id`, `notify_type`, `biz_type`, `biz_id`, `title`,
+        `content`, `event_key`, `is_read`, `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `notify`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.Notify" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `notify` SET
+        <trim suffixOverrides=",">
+            `user_id` = #{userId},
+            `notify_type` = #{notifyType},
+            `biz_type` = #{bizType},
+            `biz_id` = #{bizId},
+            `title` = #{title},
+            `content` = #{content},
+            `event_key` = #{eventKey},
+            <if test="isRead != null">`is_read` = #{isRead},</if>
+        </trim>
+    </insert>
+
+
+    <sql id="forRecipient">
+        user_id = #{userId} AND is_deleted = 0
+        <if test="notifyType != null">AND notify_type = #{notifyType}</if>
+    </sql>
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*) FROM notify WHERE <include refid="forRecipient"/>
+    </select>
+    <select id="findPage" resultMap="row">
+        SELECT <include refid="columns"/> FROM notify WHERE <include refid="forRecipient"/>
+        ORDER BY created_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <update id="markRead">
+        UPDATE notify SET is_read = 1
+        WHERE id = #{id} AND user_id = #{userId} AND is_deleted = 0 AND is_read = 0
+    </update>
+    <update id="markAllRead">
+        UPDATE notify SET is_read = 1 WHERE <include refid="forRecipient"/> AND is_read = 0
+    </update>
+    <select id="countUnread" resultType="int">
+        SELECT COUNT(*) FROM notify WHERE user_id = #{userId} AND is_read = 0 AND is_deleted = 0
+    </select>
+</mapper>
