@@ -60,13 +60,12 @@ public class UserServiceImpl implements UserService {
         String phone = trimToNull(input.phone());
         String avatarPath = trimToNull(input.avatarPath());
         String campus = trimToNull(input.campus());
+        BizException.isTrue(phone != null || avatarPath != null || campus != null, ResultCode.PARAM_ERROR);
         if (campus != null) {
             BizException.isTrue(dictionary.findEnabled("campus", campus) != null, ResultCode.PARAM_ERROR);
         }
-        if (phone != null || avatarPath != null || campus != null) {
-            BizException.isTrue(users.updateProfile(userId, phone, avatarPath, campus) == 1,
-                    ResultCode.SYSTEM_ERROR);
-        }
+        BizException.isTrue(users.updateProfile(userId, phone, avatarPath, campus) == 1,
+                ResultCode.SYSTEM_ERROR);
         AuditContext.change(userId, null, null, null);
         return profiles.profile();
     }
