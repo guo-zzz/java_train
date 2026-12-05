@@ -101,6 +101,8 @@ public class ItemStateService {
             BizException.isTrue(publisher != null && publisher.status == Statuses.User.ENABLED.code()
                     && Role.STUDENT.code().equals(publisher.role)
                     && Statuses.Verify.permitsStudentActivity(publisher.verifyStatus), ResultCode.FORBIDDEN);
+            BizException.isTrue(publisher.creditScore != null && publisher.creditScore >= 60,
+                    ResultCode.CREDIT_RESTRICTED);
             BizException.isTrue(hasLiveSpace(row.ownerId), ResultCode.ITEM_LIMIT);
             awardFirstApproval(row);
         }
