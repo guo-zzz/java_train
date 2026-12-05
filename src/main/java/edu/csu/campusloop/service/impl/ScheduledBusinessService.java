@@ -38,6 +38,7 @@ public class ScheduledBusinessService {
     private final ClubMapper clubs;
     private final CategoryMapper categories;
     private final ItemMapper items;
+    private final ItemStateService itemStates;
     private final StatDailyMapper statistics;
     private final UserMapper users;
     private final NotifyOutboxService outbox;
@@ -46,6 +47,7 @@ public class ScheduledBusinessService {
     public ScheduledBusinessService(ExchangeOrderMapper orders, OrderEffects orderEffects, DemandMapper demands,
                                     DemandMatchMapper matches, DepartureListMapper lists, DepartureItemMapper details,
                                     DonationMapper donations, ClubMapper clubs, CategoryMapper categories, ItemMapper items,
+                                    ItemStateService itemStates,
                                     StatDailyMapper statistics, UserMapper users, NotifyOutboxService outbox,
                                     JobSettings settings) {
         this.orders = orders;
@@ -58,6 +60,7 @@ public class ScheduledBusinessService {
         this.clubs = clubs;
         this.categories = categories;
         this.items = items;
+        this.itemStates = itemStates;
         this.statistics = statistics;
         this.users = users;
         this.outbox = outbox;
@@ -143,7 +146,7 @@ public class ScheduledBusinessService {
         donation.departureItemId = id;
         donation.purpose = "离校清单授权到期转捐";
         BizException.isTrue(donations.insert(donation) == 1, ResultCode.SYSTEM_ERROR);
-        BizException.isTrue(items.reserve(item.id, list.userId, "donation", donation.id) == 1, ResultCode.ITEM_LOCKED);
+        itemStates.reserve(item.id, list.userId, ItemStateService.LockSource.DONATION, donation.id);
         BizException.isTrue(details.resolve(id, Statuses.DepartureItem.DONATION_PENDING.code(), true) == 1, ResultCode.INVALID_STATE);
         enqueue("departure:donation:" + id + ":" + list.userId, list.userId, "departure", "donation", donation.id,
                 "已生成待审快捐", "授权物品已生成待审申请，请等待接收社团审核。");

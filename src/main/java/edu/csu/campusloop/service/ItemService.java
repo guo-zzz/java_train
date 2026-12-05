@@ -3,17 +3,20 @@ package edu.csu.campusloop.service;
 import edu.csu.campusloop.common.Page;
 import edu.csu.campusloop.common.Result;
 import edu.csu.campusloop.dto.ItemIdDto;
+import edu.csu.campusloop.dto.ItemOffShelfDto;
 import edu.csu.campusloop.dto.ItemPublishDto;
 import edu.csu.campusloop.dto.ItemUpdateDto;
 import edu.csu.campusloop.query.ItemMyQuery;
 import edu.csu.campusloop.query.ItemSearchQuery;
 import edu.csu.campusloop.vo.ItemDetail;
 import edu.csu.campusloop.vo.ItemPublishView;
+import edu.csu.campusloop.vo.ItemStatusView;
 import edu.csu.campusloop.vo.ItemSummary;
 
 public interface ItemService {
     Result<ItemPublishView> publish(ItemPublishDto input);
     Result<ItemPublishView> update(ItemUpdateDto input);
+    Result<ItemStatusView> offShelf(ItemOffShelfDto input);
     Result<Boolean> delete(ItemIdDto input);
     Result<ItemDetail> detail(ItemIdDto input);
     Result<Page<ItemSummary>> search(ItemSearchQuery query);

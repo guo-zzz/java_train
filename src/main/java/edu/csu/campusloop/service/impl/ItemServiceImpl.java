@@ -14,6 +14,7 @@ import edu.csu.campusloop.common.Role;
 import edu.csu.campusloop.common.Statuses;
 import edu.csu.campusloop.common.UserContext;
 import edu.csu.campusloop.dto.ItemIdDto;
+import edu.csu.campusloop.dto.ItemOffShelfDto;
 import edu.csu.campusloop.dto.ItemPublishDto;
 import edu.csu.campusloop.dto.ItemUpdateDto;
 import edu.csu.campusloop.entity.Item;
@@ -29,6 +30,7 @@ import edu.csu.campusloop.query.ItemSearchQuery;
 import edu.csu.campusloop.service.ItemService;
 import edu.csu.campusloop.vo.ItemDetail;
 import edu.csu.campusloop.vo.ItemPublishView;
+import edu.csu.campusloop.vo.ItemStatusView;
 import edu.csu.campusloop.vo.ItemSummary;
 import java.math.BigDecimal;
 import java.util.List;
@@ -44,6 +46,7 @@ public class ItemServiceImpl implements ItemService {
     private final ItemMapper items;
     private final ItemImageMapper images;
     private final ItemImageService itemImages;
+    private final ItemStateService states;
     private final ImageValidator validator;
     private final OwnershipGuard ownership;
     private final UserMapper users;
@@ -52,13 +55,14 @@ public class ItemServiceImpl implements ItemService {
     private final ItemTemplateMapper templates;
     private final SysDictMapper dictionary;
 
-    public ItemServiceImpl(ItemMapper items, ItemImageMapper images, ItemImageService itemImages,
+    public ItemServiceImpl(ItemMapper items, ItemImageMapper images, ItemImageService itemImages, ItemStateService states,
                            ImageValidator validator, OwnershipGuard ownership, UserMapper users,
                            CategoryMapper categories, CourseMapper courses, ItemTemplateMapper templates,
                            SysDictMapper dictionary) {
         this.items = items;
         this.images = images;
         this.itemImages = itemImages;
+        this.states = states;
         this.validator = validator;
         this.ownership = ownership;
         this.users = users;
@@ -92,7 +96,8 @@ public class ItemServiceImpl implements ItemService {
         ownership.requireVerifiedStudent();
         var kept = input.keepImageIds() == null ? List.<Integer>of() : input.keepImageIds();
         validator.validateCount(kept.size(), count(input.images()));
-        var previous = ownEditable(input.itemId());
+        var previous = states.owned(input.itemId());
+        states.requireEditable(previous);
         var current = images.findActive(previous.id);
         itemImages.validateRetention(current, kept);
         var item = checked(new ItemPublishDto(input.title(), input.categoryId(), input.courseId(), input.specKey(),
@@ -100,10 +105,22 @@ public class ItemServiceImpl implements ItemService {
                 input.price(), input.tradePlace(), input.description(), input.templateId()), previous.ownerId);
         item.id = previous.id;
 
-        BizException.isTrue(items.updateSubmission(item, previous.status) == 1, ResultCode.INVALID_STATE);
+        states.resubmit(previous, item);
         itemImages.persist(previous.id, kept, current, input.images());
         AuditContext.change(previous.id, previous.status, PENDING, null);
         return Result.ok(new ItemPublishView(previous.id, PENDING));
+    }
+
+    @Override
+    @Idempotent(api = "API-006")
+    @AuditLog(operation = "item.offShelf", bizType = "item")
+    @Transactional(rollbackFor = Exception.class)
+    public Result<ItemStatusView> offShelf(ItemOffShelfDto input) {
+        var item = states.owned(input.itemId());
+        states.offShelf(item, input.reason());
+        int next = Statuses.Item.OFF_SHELF.code();
+        AuditContext.change(item.id, item.status, next, null);
+        return Result.ok(new ItemStatusView(item.id, next));
     }
 
     @Override
@@ -111,9 +128,8 @@ public class ItemServiceImpl implements ItemService {
     @AuditLog(operation = "item.delete", bizType = "item")
     @Transactional(rollbackFor = Exception.class)
     public Result<Boolean> delete(ItemIdDto input) {
-        var item = ownEditable(input.itemId());
-        BizException.isTrue(!items.hasActiveTrade(item.id) &&
-                items.softDelete(item.id, item.ownerId, item.status) == 1, ResultCode.INVALID_STATE);
+        var item = states.owned(input.itemId());
+        states.delete(item);
         AuditContext.change(item.id, 0, 1, null);
         return Result.ok(true);
     }
@@ -129,9 +145,10 @@ public class ItemServiceImpl implements ItemService {
         var owner = users.findById(item.ownerId);
         BizException.isTrue(owner != null, ResultCode.NOT_FOUND);
         var paths = images.findActive(item.id).stream().map(image -> image.filePath).toList();
+        String rejection = item.status == Statuses.Item.REJECTED.code() ? item.auditRemark : null;
         return Result.ok(new ItemDetail(item.id, item.title, item.categoryId, item.courseId, item.specKey,
                 item.conditionLevel, item.tradeMode, item.price, item.expectItem, item.campus, item.tradePlace,
-                item.description, paths, item.status, owner.publicAlias, creditLevel(owner.creditScore)));
+                item.description, paths, item.status, owner.publicAlias, creditLevel(owner.creditScore), rejection));
     }
 
     @Override
@@ -165,15 +182,6 @@ public class ItemServiceImpl implements ItemService {
                 row.tradeMode, row.price, row.expectItem, row.campus, row.status, row.createdAt)).toList();
     }
 
-    private Item ownEditable(Integer id) {
-        var item = items.findForUpdate(id);
-        BizException.isTrue(item != null, ResultCode.NOT_FOUND);
-        ownership.requireOwner(item.ownerId, "item");
-        BizException.isTrue(item.status != Statuses.Item.LOCKED.code() && item.status != Statuses.Item.COMPLETE.code()
-                && item.lockType == null && item.lockRefId == null, ResultCode.INVALID_STATE);
-        return item;
-    }
-
     private Item checked(ItemPublishDto input, Integer ownerId) {
         var category = categories.findById(input.categoryId());
         BizException.isTrue(category != null && category.status == Statuses.Category.ENABLED.code(), ResultCode.PARAM_ERROR);
@@ -195,8 +203,11 @@ public class ItemServiceImpl implements ItemService {
                 BizException.isTrue(expect != null, ResultCode.PARAM_ERROR);
                 BizException.isTrue(price == null, ResultCode.INVALID_AMOUNT);
             }
-            case "consign" -> BizException.isTrue(price != null && price.signum() > 0 && price.scale() <= 2 &&
-                    price.compareTo(MAX_PRICE) <= 0, ResultCode.INVALID_AMOUNT);
+            case "consign" -> {
+                BizException.isTrue(expect == null, ResultCode.PARAM_ERROR);
+                BizException.isTrue(price != null && price.signum() > 0 && price.scale() <= 2 &&
+                        price.compareTo(MAX_PRICE) <= 0, ResultCode.INVALID_AMOUNT);
+            }
             default -> throw new BizException(ResultCode.PARAM_ERROR);
         }
         var item = new Item();

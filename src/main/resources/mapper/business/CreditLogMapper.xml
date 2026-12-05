@@ -28,6 +28,11 @@
         SELECT <include refid="columns"/> FROM `credit_log`
         WHERE event_key = #{eventKey}
     </select>
+    <select id="hasPublishCredit" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM credit_log
+                      WHERE user_id = #{userId} AND biz_type = 'publish' AND biz_id = #{itemId}
+                      LIMIT 1 FOR SHARE)
+    </select>
     <insert id="insert" parameterType="edu.csu.campusloop.entity.CreditLog" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO `credit_log` SET
         <trim suffixOverrides=",">

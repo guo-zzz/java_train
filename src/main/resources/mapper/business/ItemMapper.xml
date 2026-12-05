@@ -69,10 +69,19 @@
         WHERE id = #{id} AND owner_id = #{ownerId} AND is_deleted = 0 AND status = 1
           AND lock_type IS NULL AND lock_ref_id IS NULL
     </update>
-    <update id="resolveOrderItem">
+    <update id="resolveReservation">
         UPDATE item SET status = #{nextStatus}, lock_type = NULL, lock_ref_id = NULL
-        WHERE id = #{id} AND is_deleted = 0 AND status = 2 AND lock_type = 'order' AND lock_ref_id = #{orderId}
+        WHERE id = #{id} AND is_deleted = 0 AND status = 2 AND lock_type = #{lockType} AND lock_ref_id = #{lockRefId}
     </update>
+    <update id="transitionUnreserved">
+        UPDATE item SET status = #{nextStatus}, audit_remark = #{auditRemark}
+        WHERE id = #{id} AND is_deleted = 0 AND status = #{oldStatus}
+          AND lock_type IS NULL AND lock_ref_id IS NULL
+    </update>
+    <select id="liveIdsForShare" resultType="int">
+        SELECT id FROM item WHERE owner_id = #{ownerId} AND status = 1 AND is_deleted = 0
+        ORDER BY id LIMIT #{limit} FOR SHARE
+    </select>
 
 
     <update id="updateSubmission">

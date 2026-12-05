@@ -65,6 +65,10 @@
         SELECT <include refid="columns"/> FROM `user`
         WHERE id = #{id} AND is_deleted = 0 FOR UPDATE
     </select>
+    <select id="findPublisherForUpdate" resultMap="row">
+        SELECT id, role, verify_status, status, credit_score FROM `user`
+        WHERE id = #{id} AND is_deleted = 0 FOR UPDATE
+    </select>
     <select id="findByUsernameForUpdate" resultMap="row">
         SELECT id, username, password_hash, role, campus, club_id, credit_score, verify_status,
                status, failed_count, locked_until

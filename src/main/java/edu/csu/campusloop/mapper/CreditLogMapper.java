@@ -9,4 +9,5 @@ public interface CreditLogMapper {
     CreditLog findById(@Param("id") Integer id);
     CreditLog findByEventKey(@Param("eventKey") String eventKey);
     int insert(CreditLog row);
+    boolean hasPublishCredit(@Param("userId") Integer userId, @Param("itemId") Integer itemId);
 }

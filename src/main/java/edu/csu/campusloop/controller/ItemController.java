@@ -1,8 +1,11 @@
 package edu.csu.campusloop.controller;
 
 import edu.csu.campusloop.common.Page;
+import edu.csu.campusloop.common.RequireRole;
 import edu.csu.campusloop.common.Result;
+import edu.csu.campusloop.common.Role;
 import edu.csu.campusloop.dto.ItemIdDto;
+import edu.csu.campusloop.dto.ItemOffShelfDto;
 import edu.csu.campusloop.dto.ItemPublishDto;
 import edu.csu.campusloop.dto.ItemUpdateDto;
 import edu.csu.campusloop.query.ItemMyQuery;
@@ -10,6 +13,7 @@ import edu.csu.campusloop.query.ItemSearchQuery;
 import edu.csu.campusloop.service.ItemService;
 import edu.csu.campusloop.vo.ItemDetail;
 import edu.csu.campusloop.vo.ItemPublishView;
+import edu.csu.campusloop.vo.ItemStatusView;
 import edu.csu.campusloop.vo.ItemSummary;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
@@ -43,6 +47,11 @@ public class ItemController {
         return items.delete(input);
     }
 
+    @PostMapping("/offShelf")
+    public Result<ItemStatusView> offShelf(@Valid @RequestBody ItemOffShelfDto input) {
+        return items.offShelf(input);
+    }
+
     @GetMapping("/detail")
     public Result<ItemDetail> detail(@Valid ItemIdDto input) {
         return items.detail(input);
@@ -54,6 +63,7 @@ public class ItemController {
     }
 
     @GetMapping("/my")
+    @RequireRole(Role.STUDENT)
     public Result<Page<ItemSummary>> my(ItemMyQuery input) {
         return items.my(input);
     }
