@@ -54,4 +54,14 @@
         `spec_hint` = #{specHint}
         WHERE id = #{id} AND is_deleted = 0
     </update>
+
+    <select id="listPublic" resultMap="row">
+        SELECT <include refid="columns"/> FROM `course`
+        WHERE status = 1 AND is_deleted = 0
+        <if test="campus != null and campus != ''">AND campus = #{campus}</if>
+        <if test="keyword != null and keyword != ''">
+            AND (LOCATE(#{keyword}, `name`) &gt; 0 OR LOCATE(#{keyword}, `course_code`) &gt; 0)
+        </if>
+        ORDER BY `name`, `id`
+    </select>
 </mapper>

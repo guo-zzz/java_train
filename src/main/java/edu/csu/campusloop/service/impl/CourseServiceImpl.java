@@ -11,8 +11,10 @@ import edu.csu.campusloop.dto.CourseSaveDto;
 import edu.csu.campusloop.entity.Course;
 import edu.csu.campusloop.entity.OperLog;
 import edu.csu.campusloop.mapper.CourseMapper;
+import edu.csu.campusloop.query.CourseQuery;
 import edu.csu.campusloop.service.CourseService;
 import edu.csu.campusloop.vo.CourseView;
+import java.util.List;
 import java.util.UUID;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
@@ -62,6 +64,17 @@ public class CourseServiceImpl implements CourseService {
         write(creating ? "course.create" : "course.update", row.id, "code=" + code + ", campus=" + row.campus);
         return Result.ok(new CourseView(row.id, row.courseCode, row.name, row.major, row.campus, row.specHint,
                 row.status));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Result<List<CourseView>> list(CourseQuery query) {
+        String campus = query.campus() == null || query.campus().isBlank() ? null : query.campus().strip();
+        String keyword = query.keyword() == null || query.keyword().isBlank() ? null : query.keyword().strip();
+        return Result.ok(courses.listPublic(campus, keyword).stream()
+                .map(row -> new CourseView(row.id, row.courseCode, row.name, row.major, row.campus, row.specHint,
+                        row.status))
+                .toList());
     }
 
     private static String blankToNull(String text) {

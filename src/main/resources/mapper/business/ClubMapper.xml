@@ -56,4 +56,12 @@
         <if test="status != null">, `status` = #{status}</if>
         WHERE id = #{id} AND is_deleted = 0
     </update>
+
+    <select id="listPublic" resultMap="row">
+        SELECT <include refid="columns"/> FROM `club`
+        WHERE is_deleted = 0
+        <if test="campus != null and campus != ''">AND campus = #{campus}</if>
+        <if test="status != null">AND status = #{status}</if>
+        ORDER BY `status` DESC, `name`, `id`
+    </select>
 </mapper>

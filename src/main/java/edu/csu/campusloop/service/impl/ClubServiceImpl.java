@@ -11,8 +11,10 @@ import edu.csu.campusloop.dto.ClubSaveDto;
 import edu.csu.campusloop.entity.Club;
 import edu.csu.campusloop.entity.OperLog;
 import edu.csu.campusloop.mapper.ClubMapper;
+import edu.csu.campusloop.query.ClubQuery;
 import edu.csu.campusloop.service.ClubService;
 import edu.csu.campusloop.vo.ClubPublicView;
+import java.util.List;
 import java.util.UUID;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
@@ -62,6 +64,19 @@ public class ClubServiceImpl implements ClubService {
         write(creating ? "club.create" : "club.update", row.id,
                 "name=" + name + ", campus=" + campus + ", status=" + row.status);
         return Result.ok(new ClubPublicView(row.id, row.name, row.campus, row.acceptScope, row.status));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Result<List<ClubPublicView>> list(ClubQuery query) {
+        Integer status = query.status();
+        // 契约（API-117）没有专有错误码，但状态只有 0/1；越界值直接判参数错误，避免静默返回空集。
+        BizException.isTrue(status == null || status == Statuses.Club.PAUSED.code()
+                || status == Statuses.Club.RECEIVING.code(), ResultCode.PARAM_ERROR);
+        String campus = query.campus() == null || query.campus().isBlank() ? null : query.campus().strip();
+        return Result.ok(clubs.listPublic(campus, status).stream()
+                .map(row -> new ClubPublicView(row.id, row.name, row.campus, row.acceptScope, row.status))
+                .toList());
     }
 
     private void write(String operation, Integer clubId, String detail) {

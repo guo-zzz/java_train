@@ -16,4 +16,7 @@ public interface CourseMapper {
     Course findForUpdate(@Param("id") Integer id);
 
     int update(Course row);
+
+    /** 公开列表（API-083）：只出启用课程，可按校区与关键字（名称/编码）过滤。 */
+    java.util.List<Course> listPublic(@Param("campus") String campus, @Param("keyword") String keyword);
 }
