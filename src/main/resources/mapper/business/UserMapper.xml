@@ -78,6 +78,14 @@
         UPDATE `user` SET real_name = #{realName}, student_no = #{studentNo}, verify_status = #{pending}
         WHERE id = #{id} AND role = 'student' AND status = 1 AND is_deleted = 0 AND verify_status = #{previous}
     </update>
+    <update id="auditVerification">
+        UPDATE `user` SET verify_status = #{next}
+        WHERE id = #{id} AND role = 'student' AND is_deleted = 0 AND verify_status = #{expected}
+    </update>
+    <update id="updateStatus">
+        UPDATE `user` SET status = #{status}
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
 
 
     <update id="addCredit">

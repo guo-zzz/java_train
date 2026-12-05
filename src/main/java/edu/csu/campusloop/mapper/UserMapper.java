@@ -18,6 +18,12 @@ public interface UserMapper {
                            @Param("studentNo") String studentNo, @Param("previous") int previous,
                            @Param("pending") int pending);
 
+    /** 管理员认证复核：仅当当前状态仍为待复核时生效，并发重复复核只有一次成功。 */
+    int auditVerification(@Param("id") Integer id, @Param("expected") int expected, @Param("next") int next);
+
+    /** 管理员启停账号。 */
+    int updateStatus(@Param("id") Integer id, @Param("status") int status);
+
     int addCredit(@Param("id") Integer id, @Param("delta") int delta);
     Integer creditBalance(@Param("id") Integer id);
     java.util.List<Integer> activeClubUsers(@Param("clubId") Integer clubId);
