@@ -16,6 +16,10 @@
             <section class="panel padded detail-panel">
                 <h2><c:out value="${item.title}"/></h2>
                 <p class="item-price"><c:choose><c:when test="${item.tradeMode eq 'consign'}">¥<c:out value="${item.price}"/></c:when><c:otherwise>以物换物</c:otherwise></c:choose></p>
+                <button class="btn ${item.favorited ? 'btn-primary' : 'btn-outline-primary'} mb-3" type="button"
+                        data-favorite-item="${item.itemId}" data-favorited="${item.favorited}" aria-pressed="${item.favorited}">
+                    ${item.favorited ? '取消收藏' : '收藏'}
+                </button>
                 <dl class="item-facts">
                     <dt>规格</dt><dd><c:out value="${item.specKey}"/></dd>
                     <dt>成色</dt><dd><c:forEach var="entry" items="${conditions}"><c:if test="${entry.value eq item.conditionLevel}"><c:out value="${entry.label}"/></c:if></c:forEach></dd>

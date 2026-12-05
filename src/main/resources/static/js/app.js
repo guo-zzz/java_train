@@ -281,17 +281,237 @@
         });
     });
 
+    const profileForm = document.querySelector("#profile-form");
+    profileForm?.addEventListener("submit", event => {
+        event.preventDefault();
+        if (!valid(profileForm)) return;
+        const campus = profileForm.elements.campus;
+        withButton(profileForm.querySelector('button[type="submit"]'), async () => {
+            await api("/api/user/profile/update", { method: "POST", operation: "profile-update",
+                body: Object.fromEntries(new FormData(profileForm)) });
+            document.querySelector("[data-profile-campus]").textContent =
+                campus.selectedOptions[0]?.textContent.trim() || "未设置";
+            document.querySelector("[data-profile-phone]").textContent =
+                profileForm.elements.phone.value.trim() || "未填写";
+            profileForm.closest("[data-profile-edit]").open = false;
+            toast("资料已更新。", "success");
+        });
+    });
+
     const logout = document.querySelector("[data-logout]");
     logout?.addEventListener("click", () => withButton(logout, async () => {
         await api("/api/logout", { method: "POST" });
         location.assign(context + "/");
     }));
 
+    const favoriteButton = document.querySelector("[data-favorite-item]");
+    favoriteButton?.addEventListener("click", () => {
+        const itemId = Number(favoriteButton.dataset.favoriteItem);
+        const favorite = favoriteButton.dataset.favorited !== "true";
+        withButton(favoriteButton, async () => {
+            const result = await api("/api/item/favorite", { method: "POST", operation: "favorite:" + itemId,
+                body: { itemId, favorite } });
+            favoriteButton.dataset.favorited = String(result.favorite);
+            favoriteButton.setAttribute("aria-pressed", String(result.favorite));
+            favoriteButton.classList.toggle("btn-primary", result.favorite);
+            favoriteButton.classList.toggle("btn-outline-primary", !result.favorite);
+            favoriteButton.textContent = result.favorite ? "取消收藏" : "收藏";
+            toast(result.favorite ? "已收藏。" : "已取消收藏。", "success");
+        });
+    });
+
+    const audit = document.querySelector("[data-audit-root]");
+    if (audit) {
+        const rows = audit.querySelector("[data-audit-rows]");
+        const table = audit.querySelector("[data-audit-table]");
+        const empty = audit.querySelector("[data-audit-empty]");
+        const total = audit.querySelector("[data-audit-total]");
+        const all = audit.querySelector("[data-audit-all]");
+        const selectedLabel = audit.querySelector("[data-audit-selected]");
+        const passButton = audit.querySelector('[data-audit-batch="pass"]');
+        const rejectButton = audit.querySelector('[data-audit-batch="reject"]');
+        const reasonPanel = document.querySelector("[data-audit-reason]");
+        const reasonScope = reasonPanel.querySelector("[data-audit-scope]");
+        const remark = reasonPanel.querySelector("#audit-remark");
+        const summary = document.querySelector("[data-audit-summary]");
+        const summaryText = summary.querySelector("[data-audit-summary-text]");
+        const summaryList = summary.querySelector("[data-audit-summary-list]");
+        const marks = new Map();
+        let pendingReject = null;
+
+        const checks = () => Array.from(rows.querySelectorAll("[data-audit-check]"));
+        const selectedIds = () => checks().filter(box => box.checked).map(box => Number(box.value));
+
+        function syncSelection() {
+            const boxes = checks();
+            const chosen = boxes.filter(box => box.checked).length;
+            selectedLabel.textContent = "已选 " + chosen + " 项";
+            passButton.disabled = chosen === 0;
+            rejectButton.disabled = chosen === 0;
+            all.checked = chosen > 0 && chosen === boxes.length;
+            all.indeterminate = chosen > 0 && chosen < boxes.length;
+        }
+
+        function auditRow(row) {
+            const tr = node("tr");
+            tr.dataset.auditRow = row.itemId;
+            const checkCell = node("td", "audit-check");
+            const box = node("input", "form-check-input");
+            box.type = "checkbox";
+            box.dataset.auditCheck = "";
+            box.value = row.itemId;
+            box.setAttribute("aria-label", "选择 " + row.title);
+            checkCell.append(box);
+            const titleCell = node("td");
+            const link = node("a", "", row.title);
+            link.href = context + "/pages/items/" + encodeURIComponent(row.itemId);
+            const mark = node("small", "audit-result");
+            mark.dataset.auditResult = "";
+            const seen = marks.get(row.itemId);
+            if (seen) {
+                mark.textContent = seen.text;
+                mark.classList.add(seen.ok ? "text-success" : "text-danger");
+            }
+            titleCell.append(link, mark);
+            const actions = node("td", "row-actions");
+            for (const [kind, label, className] of [["pass", "通过", "btn btn-link btn-sm"],
+                ["reject", "驳回", "btn btn-link btn-sm text-danger"]]) {
+                const button = node("button", className, label);
+                button.type = "button";
+                button.dataset.auditOne = kind;
+                actions.append(button);
+            }
+            tr.append(checkCell, titleCell, node("td", "", row.ownerAlias || "未知"),
+                node("td", "", String(row.createdAt || "").replace("T", " ")), actions);
+            return tr;
+        }
+
+        function renderPage(page) {
+            rows.replaceChildren(...page.list.map(auditRow));
+            table.hidden = page.list.length === 0;
+            empty.hidden = page.list.length > 0;
+            total.textContent = page.total + " 条待审";
+            pager(audit, page, target => context + "/pages/admin/audit?page=" + target);
+            syncSelection();
+        }
+
+        function rowTitle(itemId) {
+            const link = rows.querySelector('[data-audit-row="' + itemId + '"] td a');
+            return link ? link.textContent : "#" + itemId;
+        }
+
+        function showResults(data) {
+            const passed = data.filter(item => item.code === 0).length;
+            summary.hidden = false;
+            summaryText.textContent = "本次提交 " + data.length + " 条：" + passed + " 条成功 · "
+                + (data.length - passed) + " 条失败";
+            summaryList.replaceChildren(...data.map(item => {
+                const ok = item.code === 0;
+                const title = rowTitle(item.id);
+                marks.set(item.id, { ok, text: ok ? item.msg : "失败：" + item.msg });
+                const line = node("li", ok ? "is-ok" : "is-bad", title + " · " + (ok ? item.msg : "失败：" + item.msg));
+                return line;
+            }));
+        }
+
+        async function submit(ids, pass, text) {
+            const data = await api("/api/admin/item/audit", { method: "POST", operation: "item-audit",
+                body: { ids, pass, remark: text || null } });
+            showResults(data);
+            const query = new URLSearchParams(location.search);
+            renderPage(await api("/api/admin/item/pending?" + query));
+        }
+
+        function closeReason() {
+            pendingReject = null;
+            reasonPanel.hidden = true;
+            remark.value = "";
+        }
+
+        function openReason(ids) {
+            if (!ids.length) return;
+            pendingReject = ids;
+            reasonScope.textContent = ids.length === 1
+                ? "将对 1 条物品执行驳回，原因会随通知发给发布者。"
+                : "将对 " + ids.length + " 条物品执行驳回，同一条原因会发给各自的发布者。";
+            reasonPanel.hidden = false;
+            reasonPanel.scrollIntoView({ block: "center" });
+            remark.focus();
+        }
+
+        all.addEventListener("change", () => {
+            for (const box of checks()) box.checked = all.checked;
+            syncSelection();
+        });
+
+        rows.addEventListener("change", event => {
+            if (event.target.matches("[data-audit-check]")) syncSelection();
+        });
+
+        audit.addEventListener("click", event => {
+            const single = event.target.closest("[data-audit-one]");
+            if (single) {
+                const id = Number(single.closest("[data-audit-row]").dataset.auditRow);
+                if (single.dataset.auditOne === "pass") {
+                    withButton(single, () => submit([id], true, null));
+                } else {
+                    openReason([id]);
+                }
+                return;
+            }
+            const batch = event.target.closest("[data-audit-batch]");
+            if (batch) {
+                const ids = selectedIds();
+                if (!ids.length) return;
+                if (batch.dataset.auditBatch === "pass") {
+                    if (!confirm("确定为选中的 " + ids.length + " 条物品执行通过？")) return;
+                    withButton(batch, () => submit(ids, true, null)).then(syncSelection);
+                } else {
+                    openReason(ids);
+                }
+                return;
+            }
+            const link = ordinaryClick(event, "a[data-page]");
+            if (!link) return;
+            event.preventDefault();
+            const query = new URL(link.href).searchParams;
+            audit.setAttribute("aria-busy", "true");
+            api("/api/admin/item/pending?" + query)
+                .then(page => {
+                    renderPage(page);
+                    history.replaceState(null, "", context + "/pages/admin/audit?" + query);
+                })
+                .catch(showError)
+                .finally(() => audit.removeAttribute("aria-busy"));
+        });
+
+        reasonPanel.addEventListener("submit", event => {
+            event.preventDefault();
+            if (!pendingReject) return;
+            const text = remark.value.trim();
+            if (!text) {
+                toast("驳回必须填写原因。");
+                remark.focus();
+                return;
+            }
+            const ids = pendingReject;
+            withButton(reasonPanel.querySelector('button[type="submit"]'), async () => {
+                await submit(ids, false, text);
+                closeReason();
+            });
+        });
+
+        reasonPanel.querySelector("[data-audit-cancel]").addEventListener("click", closeReason);
+        syncSelection();
+    }
+
     const publish = document.querySelector("#publish-form");
     if (publish) {
         const mode = publish.elements.tradeMode;
         const images = publish.elements.images;
         const preview = publish.querySelector("[data-image-preview]");
+        const editing = publish.dataset.editing === "true";
+        const operation = editing ? "update" : "publish";
         let previews = [];
         function updateMode() {
             for (const group of publish.querySelectorAll("[data-mode]")) {
@@ -304,12 +524,52 @@
         }
         updateMode();
         mode.addEventListener("change", updateMode);
+
+        const templatePicker = document.querySelector("[data-template-picker]");
+        const templateStatus = templatePicker?.querySelector("[data-template-status]");
+        templatePicker?.addEventListener("click", event => {
+            const button = event.target.closest("[data-template-id]");
+            if (!button) return;
+            const templateId = Number(button.dataset.templateId);
+            withButton(button, async () => {
+                const prefilled = ["title", "categoryId", "courseId", "specKey"]
+                    .some(name => publish.elements[name].value.trim() !== "");
+                if (prefilled && !confirm("套用模板会覆盖已填写的标题、分类、课程和规格，是否继续？")) return;
+                const template = await api("/api/template/detail?templateId=" + templateId);
+                publish.elements.title.value = template.title || "";
+                publish.elements.categoryId.value = template.categoryId == null ? "" : String(template.categoryId);
+                publish.elements.courseId.value = template.courseId == null ? "" : String(template.courseId);
+                publish.elements.specKey.value = template.specKey || "";
+                publish.elements.templateId.value = String(template.templateId);
+                let note = "已套用「" + template.name + "」，最近核对 " + template.checkedAt + "。请核对后提交。";
+                if (template.accessoryHint) {
+                    if (publish.elements.description.value.trim()) {
+                        note += " 已有物品说明未覆盖；配件提示：" + template.accessoryHint;
+                    } else {
+                        publish.elements.description.value = "配件：" + template.accessoryHint;
+                        note += " 配件提示已填入物品说明。";
+                    }
+                }
+                templateStatus.textContent = note;
+                for (const option of templatePicker.querySelectorAll("[data-template-id]")) {
+                    option.classList.toggle("is-active", option === button);
+                }
+                publish.dispatchEvent(new Event("input", { bubbles: true }));
+                toast("模板已套用，请核对后提交。", "success");
+            });
+        });
+
+        function keptCount() {
+            return editing ? publish.querySelectorAll("[data-keep-image]:checked").length : 0;
+        }
         function checkImages() {
             const selected = Array.from(images.files);
-            const bad = selected.length > 5 || selected.some(item => item.size > 2 * 1024 * 1024
+            const total = keptCount() + selected.length;
+            const bad = total > 5 || selected.some(item => item.size > 2 * 1024 * 1024
                 || !["image/jpeg", "image/png", "image/webp"].includes(item.type));
-            images.setCustomValidity(bad ? "请选择合规的图片。" : "");
-            return bad ? [] : selected;
+            images.setCustomValidity(bad ? "请选择合规的图片。"
+                : total < 1 ? (editing ? "请至少保留或上传 1 张图片。" : "请选择 1 至 5 张图片。") : "");
+            return bad || total < 1 ? [] : selected;
         }
         images.addEventListener("change", () => {
             for (const url of previews) URL.revokeObjectURL(url);
@@ -324,15 +584,15 @@
             });
             preview.replaceChildren(...thumbnails);
         });
-        publish.addEventListener("input", () => retryKeys.delete("publish"));
-        publish.addEventListener("change", () => retryKeys.delete("publish"));
+        publish.addEventListener("input", () => retryKeys.delete(operation));
+        publish.addEventListener("change", () => retryKeys.delete(operation));
         publish.addEventListener("submit", event => {
             event.preventDefault();
             checkImages();
             if (!valid(publish)) return;
             const body = new FormData(publish);
             withButton(publish.querySelector('button[type="submit"]'), async () => {
-                await api("/api/item/publish", { method: "POST", body, operation: "publish" });
+                await api("/api/item/" + operation, { method: "POST", body, operation });
                 location.assign(context + "/pages/profile");
             });
         });
@@ -357,42 +617,116 @@
     if (profile) {
         const itemStatuses = Array.from(profile.querySelector("[data-item-statuses]").content.children,
             label => label.textContent);
+        const tabs = profile.querySelector("[data-status-tabs]");
+        let query = new URLSearchParams(location.search);
         let pending;
-        profile.addEventListener("click", async event => {
-            const link = ordinaryClick(event, "a[data-page]");
-            if (!link) return;
-            event.preventDefault();
+
+        function rowFor(item) {
+            const row = node("tr");
+            const action = node("td", "row-actions");
+            const detail = node("a", "", "查看");
+            detail.href = context + "/pages/items/" + encodeURIComponent(item.itemId);
+            action.append(detail);
+            if (item.status !== 2 && item.status !== 3) {
+                const edit = node("a", "", "编辑");
+                edit.href = context + "/pages/items/" + encodeURIComponent(item.itemId) + "/edit";
+                action.append(edit);
+            }
+            if (item.status === 1) {
+                const offShelf = node("button", "btn btn-link btn-sm", "下架");
+                offShelf.type = "button";
+                offShelf.dataset.offShelf = item.itemId;
+                action.append(offShelf);
+            }
+            if (item.status !== 2 && item.status !== 3) {
+                const remove = node("button", "btn btn-link btn-sm text-danger", "删除");
+                remove.type = "button";
+                remove.dataset.itemDelete = item.itemId;
+                action.append(remove);
+            }
+            const mode = item.tradeMode === "consign" ? "低价寄售" : "以物换物";
+            row.append(node("td", "", item.title), node("td", "", mode),
+                node("td", "", itemStatuses[item.status] || ""), action);
+            return row;
+        }
+
+        function syncTabs() {
+            const status = query.get("status") || "";
+            for (const tab of tabs.querySelectorAll("[data-status-filter]")) {
+                const active = (tab.dataset.statusFilter || "") === status;
+                tab.classList.toggle("btn-primary", active);
+                tab.classList.toggle("btn-outline-secondary", !active);
+                tab.setAttribute("aria-current", active ? "true" : "false");
+            }
+        }
+
+        function apply(page) {
+            const rows = page.list.map(rowFor);
+            profile.querySelector("[data-profile-rows]").replaceChildren(...rows);
+            profile.querySelector("[data-profile-table]").hidden = rows.length === 0;
+            profile.querySelector("[data-profile-empty]").hidden = rows.length > 0;
+            profile.querySelector("[data-total]").textContent = page.total + " 件";
+            pager(profile, page, target => {
+                const next = new URLSearchParams(query);
+                next.set("page", target);
+                return context + "/pages/profile?" + next;
+            });
+            syncTabs();
+        }
+
+        async function load() {
             pending?.abort();
             const current = new AbortController();
             pending = current;
-            const query = new URL(link.href).searchParams;
             profile.setAttribute("aria-busy", "true");
             try {
                 const page = await api("/api/item/my?" + query, { signal: current.signal });
                 if (pending !== current) return;
-                const rows = page.list.map(item => {
-                    const row = node("tr");
-                    const action = node("td");
-                    const detail = node("a", "", "查看");
-                    detail.href = context + "/pages/items/" + encodeURIComponent(item.itemId);
-                    action.append(detail);
-                    const mode = item.tradeMode === "consign" ? "低价寄售" : "以物换物";
-                    row.append(node("td", "", item.title), node("td", "", mode),
-                        node("td", "", itemStatuses[item.status]), action);
-                    return row;
-                });
-                profile.querySelector("[data-profile-rows]").replaceChildren(...rows);
-                profile.querySelector("[data-profile-table]").hidden = rows.length === 0;
-                profile.querySelector("[data-profile-empty]").hidden = rows.length > 0;
-                profile.querySelector("[data-total]").textContent = page.total + " 件";
-                pager(profile, page, target => {
-                    query.set("page", target);
-                    return context + "/pages/profile?" + query;
-                });
+                apply(page);
+                history.replaceState(null, "", context + "/pages/profile" + (query.toString() ? "?" + query : ""));
             } catch (error) {
                 showError(error);
             } finally {
-                if (current === pending) profile.removeAttribute("aria-busy");
+                if (pending === current) profile.removeAttribute("aria-busy");
+            }
+        }
+
+        profile.addEventListener("click", event => {
+            const tab = ordinaryClick(event, "[data-status-filter]");
+            if (tab) {
+                event.preventDefault();
+                query = new URLSearchParams();
+                if (tab.dataset.statusFilter) query.set("status", tab.dataset.statusFilter);
+                load();
+                return;
+            }
+            const link = ordinaryClick(event, "a[data-page]");
+            if (link) {
+                event.preventDefault();
+                query.set("page", new URL(link.href).searchParams.get("page") || "1");
+                load();
+                return;
+            }
+            const offShelf = event.target.closest("[data-off-shelf]");
+            if (offShelf) {
+                if (!confirm("下架后物品将不再出现在广场，可以重新编辑后再次提交审核。确认下架？")) return;
+                withButton(offShelf, async () => {
+                    await api("/api/item/offShelf", { method: "POST", operation: "offShelf:" + offShelf.dataset.offShelf,
+                        body: { itemId: Number(offShelf.dataset.offShelf) } });
+                    toast("已下架。", "success");
+                    await load();
+                });
+                return;
+            }
+            const remove = event.target.closest("[data-item-delete]");
+            if (remove) {
+                if (!confirm("删除后不可恢复，已产生的流转记录也会一并失效。确认删除？")) return;
+                withButton(remove, async () => {
+                    await api("/api/item/delete", { method: "POST", operation: "delete:" + remove.dataset.itemDelete,
+                        body: { itemId: Number(remove.dataset.itemDelete) } });
+                    toast("已删除。", "success");
+                    await load();
+                });
             }
         });
     }

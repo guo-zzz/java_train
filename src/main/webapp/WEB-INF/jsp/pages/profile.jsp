@@ -2,9 +2,25 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <div class="page-heading"><h1>个人中心</h1></div>
 <section class="panel padded profile-card">
-    <div><h2><c:out value="${profile.alias}"/></h2><p><c:out value="${profile.campus}"/><c:if test="${verified}"> <span class="verification">已认证</span></c:if></p></div>
+    <div><h2><c:out value="${profile.alias}"/></h2>
+        <p><span data-profile-campus><c:out value="${profile.campus}"/></span><c:if test="${verified}"> <span class="verification">已认证</span></c:if></p>
+        <p class="profile-contact">联系方式 <span data-profile-phone><c:out value="${empty me.phone ? '未填写' : me.phone}"/></span></p></div>
     <div class="profile-credit"><span>信用分</span><strong><c:out value="${profile.creditScore}"/></strong></div>
 </section>
+<details class="panel padded section-gap" data-profile-edit>
+    <summary>编辑资料</summary>
+    <p class="form-hint">仅校区与联系方式可自行修改。认证状态、信用分由系统生成，不能自改。</p>
+    <form id="profile-form" class="mt-3" method="post" action="${ctx}/api/user/profile/update" novalidate>
+        <label for="profile-campus" class="form-label">校区</label>
+        <select id="profile-campus" class="form-select" name="campus">
+            <option value="">未设置</option>
+            <c:forEach var="entry" items="${campuses}"><option value="<c:out value="${entry.value}"/>" ${me.campus eq entry.value ? 'selected' : ''}><c:out value="${entry.label}"/></option></c:forEach>
+        </select>
+        <label for="profile-phone" class="form-label mt-2">联系方式</label>
+        <input id="profile-phone" class="form-control" name="phone" maxlength="32" placeholder="手机号或常用联系方式" value="<c:out value="${me.phone}"/>">
+        <button class="btn btn-primary mt-3" type="submit">保存资料</button>
+    </form>
+</details>
 <c:if test="${role eq 'student'}">
     <section class="panel padded section-gap">
         <h2>校园身份认证</h2>
@@ -33,16 +49,34 @@
         </c:if>
     </section>
 </c:if>
+<c:set var="currentStatus" value="${itemMyQuery.status}"/>
 <section class="panel padded section-gap" data-profile-items>
     <template data-item-statuses><c:forEach var="label" items="${itemStatuses}"><span><c:out value="${label}"/></span></c:forEach></template>
     <div class="results-bar"><h2>我的物品 <small data-total aria-live="polite">${results.total} 件</small></h2><a class="btn btn-primary" href="${ctx}/pages/publish">发布闲置</a></div>
+    <nav class="status-tabs" aria-label="按状态筛选" data-status-tabs>
+        <c:set var="isAll" value="${empty currentStatus}"/>
+        <c:set var="isPending" value="${not empty currentStatus and currentStatus eq 0}"/>
+        <c:set var="isLive" value="${not empty currentStatus and currentStatus eq 1}"/>
+        <c:set var="isLocked" value="${not empty currentStatus and currentStatus eq 2}"/>
+        <c:set var="isRejected" value="${not empty currentStatus and currentStatus eq 5}"/>
+        <c:set var="isOffShelf" value="${not empty currentStatus and currentStatus eq 4}"/>
+        <a class="btn btn-sm ${isAll ? 'btn-primary' : 'btn-outline-secondary'}" href="${ctx}/pages/profile" data-status-filter="" aria-current="${isAll ? 'true' : 'false'}">全部</a>
+        <a class="btn btn-sm ${isPending ? 'btn-primary' : 'btn-outline-secondary'}" href="${ctx}/pages/profile?status=0" data-status-filter="0" aria-current="${isPending ? 'true' : 'false'}">待审核</a>
+        <a class="btn btn-sm ${isLive ? 'btn-primary' : 'btn-outline-secondary'}" href="${ctx}/pages/profile?status=1" data-status-filter="1" aria-current="${isLive ? 'true' : 'false'}">在售</a>
+        <a class="btn btn-sm ${isLocked ? 'btn-primary' : 'btn-outline-secondary'}" href="${ctx}/pages/profile?status=2" data-status-filter="2" aria-current="${isLocked ? 'true' : 'false'}">已锁定</a>
+        <a class="btn btn-sm ${isRejected ? 'btn-primary' : 'btn-outline-secondary'}" href="${ctx}/pages/profile?status=5" data-status-filter="5" aria-current="${isRejected ? 'true' : 'false'}">审核未通过</a>
+        <a class="btn btn-sm ${isOffShelf ? 'btn-primary' : 'btn-outline-secondary'}" href="${ctx}/pages/profile?status=4" data-status-filter="4" aria-current="${isOffShelf ? 'true' : 'false'}">已下架</a>
+    </nav>
     <div class="table-responsive" data-profile-table ${empty results.list ? 'hidden' : ''}>
         <table class="table app-table align-middle">
             <thead><tr><th scope="col">物品</th><th scope="col">流转方式</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
             <tbody data-profile-rows><c:forEach var="item" items="${results.list}">
                 <tr><td><c:out value="${item.title}"/></td><td>${item.tradeMode eq 'consign' ? '低价寄售' : '以物换物'}</td>
                 <td><c:out value="${itemStatuses[item.status]}"/></td>
-                <td><a href="${ctx}/pages/items/${item.itemId}">查看</a></td></tr>
+                <td class="row-actions"><a href="${ctx}/pages/items/${item.itemId}">查看</a>
+                <c:if test="${item.status ne 2 and item.status ne 3}"><a href="${ctx}/pages/items/${item.itemId}/edit">编辑</a></c:if>
+                <c:if test="${item.status eq 1}"><button class="btn btn-link btn-sm" type="button" data-off-shelf="${item.itemId}">下架</button></c:if>
+                <c:if test="${item.status ne 2 and item.status ne 3}"><button class="btn btn-link btn-sm text-danger" type="button" data-item-delete="${item.itemId}">删除</button></c:if></td></tr>
             </c:forEach></tbody>
         </table>
     </div>

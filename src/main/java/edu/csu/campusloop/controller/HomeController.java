@@ -7,11 +7,16 @@ import edu.csu.campusloop.common.SessionManager;
 import edu.csu.campusloop.common.Statuses;
 import edu.csu.campusloop.common.UserContext;
 import edu.csu.campusloop.dto.ItemIdDto;
+import edu.csu.campusloop.query.AuditQuery;
 import edu.csu.campusloop.query.ItemMyQuery;
 import edu.csu.campusloop.query.ItemSearchQuery;
 import edu.csu.campusloop.query.NotifyQuery;
+import edu.csu.campusloop.query.TemplateListQuery;
+import edu.csu.campusloop.service.ContentAuditService;
 import edu.csu.campusloop.service.ItemService;
 import edu.csu.campusloop.service.NotificationService;
+import edu.csu.campusloop.service.ProfileService;
+import edu.csu.campusloop.service.TemplateService;
 import edu.csu.campusloop.service.UiPageService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -44,12 +49,20 @@ public class HomeController {
     private final ItemService items;
     private final NotificationService notifications;
     private final UiPageService pages;
+    private final TemplateService templates;
+    private final ProfileService profiles;
+    private final ContentAuditService audits;
 
-    public HomeController(SessionManager sessions, ItemService items, NotificationService notifications, UiPageService pages) {
+    public HomeController(SessionManager sessions, ItemService items, NotificationService notifications,
+                          UiPageService pages, TemplateService templates, ProfileService profiles,
+                          ContentAuditService audits) {
         this.sessions = sessions;
         this.items = items;
         this.notifications = notifications;
         this.pages = pages;
+        this.templates = templates;
+        this.profiles = profiles;
+        this.audits = audits;
     }
 
     @ModelAttribute
@@ -103,7 +116,7 @@ public class HomeController {
     @GetMapping("/pages/login")
     public String login(@RequestParam(defaultValue = "") String next, Model model) {
         model.addAttribute("campuses", pages.campuses());
-        if (next.matches("/pages/(publish|profile|messages|dashboard|ledger|modules/(chat|swap|departure))")) {
+        if (next.matches("/pages/(publish|profile|messages|dashboard|ledger|admin/audit|modules/(chat|swap|departure))")) {
             model.addAttribute("afterLogin", next);
         }
         return view(model, "login", "登录");
@@ -116,6 +129,7 @@ public class HomeController {
             model.addAttribute("campuses", pages.campuses());
             model.addAttribute("conditions", pages.conditions());
             model.addAttribute("courses", pages.courses());
+            model.addAttribute("templates", templates.list(new TemplateListQuery()).data().list());
         }
         return view(model, "publish", "发布闲置");
     }
@@ -124,10 +138,33 @@ public class HomeController {
     public String profile(ItemMyQuery query, Model model) {
         if (allowed(model, null, "/pages/profile")) {
             model.addAttribute("profile", pages.profile());
+            model.addAttribute("me", profiles.profile().data());
+            model.addAttribute("campuses", pages.campuses());
             model.addAttribute("itemStatuses", List.of("待审核", "在售", "已锁定", "已完成", "已下架", "审核未通过"));
             model.addAttribute("results", items.my(query).data());
         }
         return view(model, "profile", "个人中心");
+    }
+
+    @GetMapping("/pages/items/{id}/edit")
+    public String editItem(@PathVariable int id, Model model) {
+        if (allowed(model, Role.STUDENT, "/pages/items/" + id + "/edit")) {
+            try {
+                model.addAttribute("editItem", items.detailForEdit(new ItemIdDto(id)).data());
+                model.addAttribute("categories", pages.categories(false));
+                model.addAttribute("campuses", pages.campuses());
+                model.addAttribute("conditions", pages.conditions());
+                model.addAttribute("courses", pages.courses());
+                model.addAttribute("activePage", "profile");
+            } catch (BizException failure) {
+                var code = failure.resultCode();
+                if (code != ResultCode.NOT_FOUND && code != ResultCode.FORBIDDEN && code != ResultCode.INVALID_STATE) {
+                    throw failure;
+                }
+                model.addAttribute("emptyTitle", "该物品不可编辑");
+            }
+        }
+        return view(model, "publish", "编辑闲置");
     }
 
     @GetMapping("/pages/messages")
@@ -145,6 +182,14 @@ public class HomeController {
             dates(model);
         }
         return view(model, "dashboard", "数据看板");
+    }
+
+    @GetMapping("/pages/admin/audit")
+    public String adminAudit(AuditQuery query, Model model) {
+        if (allowed(model, Role.ADMIN, "/pages/admin/audit")) {
+            model.addAttribute("results", audits.itemPending(query).data());
+        }
+        return view(model, "admin-audit", "内容审核后台");
     }
 
     @GetMapping("/pages/ledger")

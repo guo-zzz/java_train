@@ -20,6 +20,7 @@ import edu.csu.campusloop.dto.ItemUpdateDto;
 import edu.csu.campusloop.entity.Item;
 import edu.csu.campusloop.mapper.CategoryMapper;
 import edu.csu.campusloop.mapper.CourseMapper;
+import edu.csu.campusloop.mapper.FavoriteMapper;
 import edu.csu.campusloop.mapper.ItemImageMapper;
 import edu.csu.campusloop.mapper.ItemMapper;
 import edu.csu.campusloop.mapper.ItemTemplateMapper;
@@ -38,6 +39,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class ItemServiceImpl implements ItemService {
@@ -54,11 +56,12 @@ public class ItemServiceImpl implements ItemService {
     private final CourseMapper courses;
     private final ItemTemplateMapper templates;
     private final SysDictMapper dictionary;
+    private final FavoriteMapper favorites;
 
     public ItemServiceImpl(ItemMapper items, ItemImageMapper images, ItemImageService itemImages, ItemStateService states,
                            ImageValidator validator, OwnershipGuard ownership, UserMapper users,
                            CategoryMapper categories, CourseMapper courses, ItemTemplateMapper templates,
-                           SysDictMapper dictionary) {
+                           SysDictMapper dictionary, FavoriteMapper favorites) {
         this.items = items;
         this.images = images;
         this.itemImages = itemImages;
@@ -70,6 +73,7 @@ public class ItemServiceImpl implements ItemService {
         this.courses = courses;
         this.templates = templates;
         this.dictionary = dictionary;
+        this.favorites = favorites;
     }
 
     @Override
@@ -95,18 +99,20 @@ public class ItemServiceImpl implements ItemService {
     public Result<ItemPublishView> update(ItemUpdateDto input) {
         ownership.requireVerifiedStudent();
         var kept = input.keepImageIds() == null ? List.<Integer>of() : input.keepImageIds();
-        validator.validateCount(kept.size(), count(input.images()));
+        // 浏览器在未选文件时仍会提交一个空文件段，先剔除再计数与落盘。
+        var uploads = realFiles(input.images());
+        validator.validateCount(kept.size(), uploads.size());
         var previous = states.owned(input.itemId());
         states.requireEditable(previous);
         var current = images.findActive(previous.id);
         itemImages.validateRetention(current, kept);
         var item = checked(new ItemPublishDto(input.title(), input.categoryId(), input.courseId(), input.specKey(),
-                input.conditionLevel(), input.tradeMode(), input.campus(), input.images(), input.expectItem(),
+                input.conditionLevel(), input.tradeMode(), input.campus(), uploads, input.expectItem(),
                 input.price(), input.tradePlace(), input.description(), input.templateId()), previous.ownerId);
         item.id = previous.id;
 
         states.resubmit(previous, item);
-        itemImages.persist(previous.id, kept, current, input.images());
+        itemImages.persist(previous.id, kept, current, uploads);
         AuditContext.change(previous.id, previous.status, PENDING, null);
         return Result.ok(new ItemPublishView(previous.id, PENDING));
     }
@@ -144,11 +150,23 @@ public class ItemServiceImpl implements ItemService {
                 ResultCode.NOT_FOUND);
         var owner = users.findById(item.ownerId);
         BizException.isTrue(owner != null, ResultCode.NOT_FOUND);
-        var paths = images.findActive(item.id).stream().map(image -> image.filePath).toList();
+        var active = images.findActive(item.id);
+        var paths = active.stream().map(image -> image.filePath).toList();
+        var imageIds = active.stream().map(image -> image.id).toList();
+        var favorite = caller == null ? null : favorites.findByUserAndItem(caller.userId(), item.id);
+        boolean favorited = favorite != null && Integer.valueOf(1).equals(favorite.status);
         String rejection = item.status == Statuses.Item.REJECTED.code() ? item.auditRemark : null;
         return Result.ok(new ItemDetail(item.id, item.title, item.categoryId, item.courseId, item.specKey,
                 item.conditionLevel, conditionLabel(item.conditionLevel), item.tradeMode, item.price, item.expectItem, item.campus, item.tradePlace,
-                item.description, paths, item.status, owner.publicAlias, creditLevel(owner.creditScore), rejection));
+                item.description, paths, imageIds, favorited, item.status, owner.publicAlias, creditLevel(owner.creditScore), rejection));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result<ItemDetail> detailForEdit(ItemIdDto input) {
+        var item = states.owned(input.itemId());
+        states.requireEditable(item);
+        return detail(input);
     }
 
     @Override
@@ -251,6 +269,11 @@ public class ItemServiceImpl implements ItemService {
 
     private static int count(List<?> items) {
         return items == null ? 0 : items.size();
+    }
+
+    private static List<MultipartFile> realFiles(List<MultipartFile> files) {
+        return files == null ? List.of()
+                : files.stream().filter(file -> file != null && !file.isEmpty()).toList();
     }
 
     private static String optional(String value) {
