@@ -21,6 +21,19 @@
         <button class="btn btn-primary mt-3" type="submit">保存资料</button>
     </form>
 </details>
+<details class="panel padded section-gap">
+    <summary>修改密码</summary>
+    <p class="form-hint">新密码 6—20 位，需与当前密码不同。保存后会话凭证会刷新，页面将自动重新加载。</p>
+    <form id="password-form" class="mt-3" method="post" action="${ctx}/api/user/password" novalidate>
+        <label for="password-old" class="form-label">当前密码</label>
+        <input class="form-control" id="password-old" name="oldPassword" type="password" required minlength="6" maxlength="20" autocomplete="current-password">
+        <label for="password-new" class="form-label mt-2">新密码</label>
+        <input class="form-control" id="password-new" name="newPassword" type="password" required minlength="6" maxlength="20" autocomplete="new-password">
+        <label for="password-confirm" class="form-label mt-2">确认新密码</label>
+        <input class="form-control" id="password-confirm" name="confirmPassword" type="password" required minlength="6" maxlength="20" autocomplete="new-password">
+        <button class="btn btn-primary mt-3" type="submit">保存新密码</button>
+    </form>
+</details>
 <c:if test="${role eq 'student'}">
     <section class="panel padded section-gap">
         <h2>校园身份认证</h2>
@@ -49,6 +62,28 @@
         </c:if>
     </section>
 </c:if>
+<section class="panel padded section-gap" data-credit-root>
+    <div class="results-bar">
+        <h2>信用档案 <small data-credit-total aria-live="polite">加载中</small></h2>
+        <span class="credit-score">当前信用分 <strong data-credit-score><c:out value="${profile.creditScore}"/></strong></span>
+    </div>
+    <p class="form-hint">信用分由系统按成交流转、举报处置与申诉结果生成，不能自行修改。以下为按时间倒序的变动流水。</p>
+    <div class="table-responsive" data-credit-table hidden>
+        <table class="table app-table align-middle">
+            <thead><tr>
+                <th scope="col">时间</th><th scope="col">变动</th><th scope="col">变动后</th>
+                <th scope="col">原因</th><th scope="col">业务关联</th>
+            </tr></thead>
+            <tbody data-credit-rows></tbody>
+        </table>
+    </div>
+    <div data-credit-empty hidden>
+        <c:set var="emptyTitle" value="还没有信用变动记录" scope="request"/>
+        <c:set var="emptyHint" value="完成一次流转、接受一次审核处置或申诉成功后，这里会出现对应流水。" scope="request"/>
+        <jsp:include page="../fragments/empty.jsp"/>
+    </div>
+    <nav aria-label="信用流水分页" class="page-controls" data-pager></nav>
+</section>
 <c:set var="currentStatus" value="${itemMyQuery.status}"/>
 <section class="panel padded section-gap" data-profile-items>
     <template data-item-statuses><c:forEach var="label" items="${itemStatuses}"><span><c:out value="${label}"/></span></c:forEach></template>

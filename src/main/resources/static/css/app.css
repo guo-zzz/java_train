@@ -168,6 +168,11 @@ h3 { font-size: 1rem; }
 .dict-status { display: inline-block; padding: .12rem .45rem; border-radius: .4rem; background: var(--green-pale); color: var(--green-dark); font-size: .78rem; }
 .dict-status.is-off { background: #eef0ef; color: var(--muted); }
 .dict-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem; }
+.credit-score { flex-shrink: 0; color: var(--muted); font-size: .9rem; white-space: nowrap; }
+.credit-score strong { margin-left: .25rem; color: var(--green); font-size: 1.25rem; }
+.credit-delta { font-variant-numeric: tabular-nums; font-weight: 600; }
+.credit-delta.is-up { color: var(--green-dark); }
+.credit-delta.is-down { color: #b3261e; }
 .verification { color: var(--green-dark); background: var(--green-pale); border-radius: .35rem; padding: .16rem .4rem; font-size: .75rem; }
 .chat-layout { grid-template-columns: minmax(14rem, 1fr) minmax(0, 2fr); }
 .chat-layout > section { min-height: 13rem; }

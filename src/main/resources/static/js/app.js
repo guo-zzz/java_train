@@ -298,6 +298,25 @@
         });
     });
 
+    const passwordForm = document.querySelector("#password-form");
+    passwordForm?.addEventListener("submit", event => {
+        event.preventDefault();
+        const confirmField = passwordForm.elements.confirmPassword;
+        const mismatch = confirmField.value !== passwordForm.elements.newPassword.value;
+        confirmField.setCustomValidity(mismatch ? "两次输入的新密码不一致。" : "");
+        if (!valid(passwordForm)) return;
+        withButton(passwordForm.querySelector('button[type="submit"]'), async () => {
+            await api("/api/user/password", { method: "POST", body: {
+                oldPassword: passwordForm.elements.oldPassword.value,
+                newPassword: passwordForm.elements.newPassword.value
+            } });
+            passwordForm.reset();
+            toast("密码已更新，正在重新加载页面。", "success");
+            // 改密后服务端会轮换会话凭证，旧 CSRF 令牌立即失效，必须刷新拿到新令牌。
+            setTimeout(() => location.reload(), 900);
+        });
+    });
+
     const logout = document.querySelector("[data-logout]");
     logout?.addEventListener("click", () => withButton(logout, async () => {
         await api("/api/logout", { method: "POST" });
@@ -687,6 +706,118 @@
         syncTabs();
     }
 
+    const templateAdmin = document.querySelector("[data-template-admin]");
+    if (templateAdmin) {
+        const form = document.querySelector("[data-template-form]");
+        const rowsBody = templateAdmin.querySelector("[data-template-rows]");
+        const categoryNames = new Map(Array.from(form.elements.categoryId.options,
+            option => [option.value, option.textContent]));
+        const courseNames = new Map(Array.from(form.elements.courseId.options,
+            option => [option.value, option.textContent]));
+        let editing = null;
+
+        function templateRow(row) {
+            const tr = node("tr");
+            tr.dataset.templateRow = row.templateId;
+            tr.dataset.name = row.name || "";
+            tr.dataset.title = row.title || "";
+            tr.dataset.category = row.categoryId == null ? "" : row.categoryId;
+            tr.dataset.course = row.courseId == null ? "" : row.courseId;
+            tr.dataset.spec = row.specKey || "";
+            tr.dataset.hint = row.accessoryHint || "";
+            const actions = node("td", "row-actions");
+            const edit = node("button", "btn btn-link btn-sm", "编辑");
+            edit.type = "button";
+            edit.dataset.templateEdit = "";
+            actions.append(edit);
+            tr.append(node("td", "", row.name), node("td", "", row.title),
+                node("td", "", categoryNames.get(String(row.categoryId)) || "—"),
+                node("td", "", row.courseId == null ? "不绑定" : (courseNames.get(String(row.courseId)) || "—")),
+                node("td", "", row.specKey), node("td", "", String(row.checkedAt || "—")), actions);
+            return tr;
+        }
+
+        async function loadTemplates() {
+            templateAdmin.setAttribute("aria-busy", "true");
+            try {
+                const page = await api("/api/template/list?pageSize=100");
+                const rows = page.list.map(templateRow);
+                rowsBody.replaceChildren(...rows);
+                templateAdmin.querySelector("[data-template-table]").hidden = rows.length === 0;
+                templateAdmin.querySelector("[data-template-empty]").hidden = rows.length > 0;
+                templateAdmin.querySelector("[data-template-total]").textContent = page.total + " 项";
+            } catch (error) {
+                showError(error);
+            } finally {
+                templateAdmin.removeAttribute("aria-busy");
+            }
+        }
+
+        function openTemplateForm(row) {
+            editing = row ? row.templateId : null;
+            form.hidden = false;
+            form.classList.remove("was-validated");
+            form.elements.name.value = row ? row.name : "";
+            form.elements.title.value = row ? row.title : "";
+            form.elements.specKey.value = row ? row.specKey : "";
+            form.elements.categoryId.value = row && row.categoryId != null ? String(row.categoryId) : "";
+            form.elements.courseId.value = row && row.courseId != null ? String(row.courseId) : "";
+            form.elements.accessoryHint.value = row && row.accessoryHint ? row.accessoryHint : "";
+            form.querySelector("[data-template-form-title]").textContent = row ? "编辑模板" : "新增模板";
+            form.scrollIntoView({ block: "center" });
+            (row ? form.elements.name : form.elements.categoryId).focus();
+        }
+
+        templateAdmin.addEventListener("click", event => {
+            const edit = event.target.closest("[data-template-edit]");
+            if (!edit) return;
+            const row = edit.closest("[data-template-row]");
+            if (!row) return;
+            openTemplateForm({
+                templateId: Number(row.dataset.templateRow),
+                name: row.dataset.name,
+                title: row.dataset.title,
+                categoryId: row.dataset.category,
+                courseId: row.dataset.course ? Number(row.dataset.course) : null,
+                specKey: row.dataset.spec,
+                accessoryHint: row.dataset.hint || null
+            });
+        });
+
+        templateAdmin.querySelector("[data-template-new]").addEventListener("click", () => openTemplateForm(null));
+        form.querySelector("[data-template-cancel]").addEventListener("click", () => {
+            form.hidden = true;
+            form.classList.remove("was-validated");
+        });
+
+        form.addEventListener("submit", event => {
+            event.preventDefault();
+            if (!valid(form)) return;
+            const course = form.elements.courseId.value;
+            const creating = editing == null;
+            const body = {
+                templateId: editing,
+                name: form.elements.name.value.trim(),
+                title: form.elements.title.value.trim(),
+                specKey: form.elements.specKey.value.trim(),
+                categoryId: Number(form.elements.categoryId.value),
+                courseId: course ? Number(course) : null,
+                accessoryHint: form.elements.accessoryHint.value.trim() || null,
+                status: null
+            };
+            withButton(form.querySelector('button[type="submit"]'), async () => {
+                try {
+                    await api("/api/admin/template/save", { method: "POST", body, operation: "template-save" });
+                    form.hidden = true;
+                    await loadTemplates();
+                    toast(creating ? "已新增模板。" : "已保存模板修改。", "success");
+                } catch (error) {
+                    showError(error);
+                }
+            });
+        });
+    }
+
     const publish = document.querySelector("#publish-form");
     if (publish) {
         const mode = publish.elements.tradeMode;
@@ -911,6 +1042,48 @@
                 });
             }
         });
+    }
+
+    const credit = document.querySelector("[data-credit-root]");
+    if (credit) {
+        function creditRow(entry) {
+            const row = node("tr");
+            const delta = node("td", "credit-delta " + (entry.delta > 0 ? "is-up" : "is-down"),
+                (entry.delta > 0 ? "+" : "") + entry.delta);
+            const biz = entry.bizType ? entry.bizType + (entry.bizId == null ? "" : " #" + entry.bizId) : "—";
+            row.append(node("td", "", String(entry.createdAt || "—").replace("T", " ")), delta,
+                node("td", "", String(entry.balanceAfter == null ? "—" : entry.balanceAfter)),
+                node("td", "", entry.reason || "—"), node("td", "", biz));
+            return row;
+        }
+
+        async function loadCredit(number) {
+            credit.setAttribute("aria-busy", "true");
+            try {
+                const query = new URLSearchParams({ page: number, pageSize: "12" });
+                const page = await api("/api/user/credit?" + query);
+                const rows = page.list.map(creditRow);
+                credit.querySelector("[data-credit-rows]").replaceChildren(...rows);
+                credit.querySelector("[data-credit-table]").hidden = rows.length === 0;
+                credit.querySelector("[data-credit-empty]").hidden = rows.length > 0;
+                credit.querySelector("[data-credit-total]").textContent = page.total + " 条";
+                pager(credit, page, target => context + "/pages/profile?credit=" + target);
+            } catch (error) {
+                credit.querySelector("[data-credit-total]").textContent = "加载失败";
+                showError(error);
+            } finally {
+                credit.removeAttribute("aria-busy");
+            }
+        }
+
+        credit.addEventListener("click", event => {
+            const link = ordinaryClick(event, "a[data-page]");
+            if (!link) return;
+            event.preventDefault();
+            loadCredit(Number(link.dataset.page));
+        });
+
+        loadCredit(1);
     }
 
     const messages = document.querySelector("[data-messages]");

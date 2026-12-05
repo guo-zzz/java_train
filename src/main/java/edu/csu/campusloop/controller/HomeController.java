@@ -206,6 +206,12 @@ public class HomeController {
             String current = type != null && DICT_TYPES.contains(type) ? type : "condition";
             model.addAttribute("dictType", current);
             model.addAttribute("entries", dictionaries.get(current).data());
+            model.addAttribute("categories", pages.categories(false));
+            model.addAttribute("courses", pages.courses());
+            // 模板维护页需要一次拉全量候选，模板总量远小于分页上限。
+            var templateQuery = new TemplateListQuery();
+            templateQuery.setPageSize(100);
+            model.addAttribute("templates", templates.list(templateQuery).data().list());
         }
         return view(model, "admin-config", "基础配置");
     }
