@@ -10,4 +10,7 @@ public interface ChatMemberMapper {
     int insert(ChatMember row);
 
     boolean hasMember(@Param("sessionId") Integer sessionId, @Param("userId") Integer userId);
+
+    /** 证据输出只回会话内代号，不回真实 userId。 */
+    String findAlias(@Param("sessionId") Integer sessionId, @Param("userId") Integer userId);
 }
