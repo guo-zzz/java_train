@@ -52,9 +52,46 @@
                summary, result_code, created_at
         FROM oper_log WHERE id &gt; #{after} AND id &lt;= #{upper} AND is_deleted = 0
         <if test="query.operatorId != null">AND operator_id = #{query.operatorId}</if>
+        <if test="query.operation != null and query.operation != ''">AND operation = #{query.operation}</if>
         <if test="query.bizType != null and query.bizType != ''">AND biz_type = #{query.bizType}</if>
         <if test="query.from != null">AND created_at &gt;= #{query.from}</if>
         <if test="query.to != null">AND created_at &lt;= #{query.to}</if>
         ORDER BY id LIMIT #{limit}
+    </select>
+
+    <sql id="pageFilters">
+        <if test="query.operatorId != null">AND l.operator_id = #{query.operatorId}</if>
+        <if test="query.operation != null and query.operation != ''">AND l.operation = #{query.operation}</if>
+        <if test="query.bizType != null and query.bizType != ''">AND l.biz_type = #{query.bizType}</if>
+        <if test="query.from != null">AND l.created_at &gt;= #{query.from}</if>
+        <if test="query.to != null">AND l.created_at &lt;= #{query.to}</if>
+    </sql>
+    <resultMap id="view" type="edu.csu.campusloop.vo.OperLogView" autoMapping="false">
+        <constructor>
+            <idArg column="id" javaType="java.lang.Integer"/>
+            <arg column="operator_alias" javaType="java.lang.String"/>
+            <arg column="operator_role" javaType="java.lang.String"/>
+            <arg column="operation" javaType="java.lang.String"/>
+            <arg column="biz_type" javaType="java.lang.String"/>
+            <arg column="biz_id" javaType="java.lang.Integer"/>
+            <arg column="request_id" javaType="java.lang.String"/>
+            <arg column="summary" javaType="java.lang.String"/>
+            <arg column="elapsed_ms" javaType="java.lang.Integer"/>
+            <arg column="result_code" javaType="java.lang.Integer"/>
+            <arg column="created_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*) FROM oper_log l WHERE l.is_deleted = 0
+        <include refid="pageFilters"/>
+    </select>
+    <!-- 操作人对外只出现别名，与审计脱敏规则一致；系统任务无操作人时别名为空。 -->
+    <select id="findPage" resultMap="view">
+        SELECT l.id, u.public_alias AS operator_alias, l.operator_role, l.operation, l.biz_type, l.biz_id,
+               l.request_id, l.summary, l.elapsed_ms, l.result_code, l.created_at
+        FROM oper_log l LEFT JOIN `user` u ON u.id = l.operator_id
+        WHERE l.is_deleted = 0
+        <include refid="pageFilters"/>
+        ORDER BY l.id DESC LIMIT #{limit} OFFSET #{offset}
     </select>
 </mapper>
