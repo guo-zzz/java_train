@@ -10,6 +10,7 @@ public interface ItemImageMapper {
     int insert(ItemImage row);
 
     java.util.List<ItemImage> findActive(@Param("itemId") Integer itemId);
+    java.util.List<ItemImage> findActiveByItemIds(@Param("itemIds") java.util.List<Integer> itemIds);
     java.util.List<ItemImage> findCovers(@Param("itemIds") java.util.List<Integer> itemIds);
     int parkActive(@Param("itemId") Integer itemId);
     int restoreSort(@Param("itemId") Integer itemId, @Param("id") Integer id, @Param("sortNo") int sortNo);

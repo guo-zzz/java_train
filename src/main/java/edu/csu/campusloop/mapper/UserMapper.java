@@ -10,6 +10,7 @@ public interface UserMapper {
     int insert(User row);
 
     User findSessionUser(@Param("id") Integer id);
+    User findByIdForUpdate(@Param("id") Integer id);
     User findByUsernameForUpdate(@Param("username") String username);
     int recordLogin(@Param("id") Integer id, @Param("failedCount") int failedCount,
                     @Param("lockedUntil") java.time.LocalDateTime lockedUntil);

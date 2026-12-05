@@ -24,4 +24,11 @@ public interface ItemMapper {
     long countPublic(@Param("query") edu.csu.campusloop.query.ItemSearchQuery query);
     java.util.List<Item> findPublic(@Param("query") edu.csu.campusloop.query.ItemSearchQuery query,
                                    @Param("offset") long offset, @Param("limit") int limit);
+
+    long countPending(@Param("categoryId") Integer categoryId);
+    java.util.List<Item> findPending(@Param("categoryId") Integer categoryId,
+                                     @Param("offset") long offset, @Param("limit") int limit);
+    java.util.List<Integer> findLiveIdsForUpdate(@Param("ownerId") Integer ownerId);
+    int auditPass(@Param("id") Integer id, @Param("expected") int expected);
+    int auditReject(@Param("id") Integer id, @Param("expected") int expected, @Param("remark") String remark);
 }

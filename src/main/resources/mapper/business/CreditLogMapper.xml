@@ -24,6 +24,10 @@
         SELECT <include refid="columns"/> FROM `credit_log`
         WHERE id = #{id} AND is_deleted = 0
     </select>
+    <select id="findByEventKey" resultMap="row">
+        SELECT <include refid="columns"/> FROM `credit_log`
+        WHERE event_key = #{eventKey}
+    </select>
     <insert id="insert" parameterType="edu.csu.campusloop.entity.CreditLog" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO `credit_log` SET
         <trim suffixOverrides=",">
