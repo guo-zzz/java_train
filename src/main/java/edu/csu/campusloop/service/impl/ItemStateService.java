@@ -8,12 +8,12 @@ import edu.csu.campusloop.common.Result;
 import edu.csu.campusloop.common.ResultCode;
 import edu.csu.campusloop.common.Role;
 import edu.csu.campusloop.common.Statuses;
-import edu.csu.campusloop.entity.CreditLog;
+import edu.csu.campusloop.dto.CreditEvent;
 import edu.csu.campusloop.entity.Item;
-import edu.csu.campusloop.mapper.CreditLogMapper;
 import edu.csu.campusloop.mapper.ItemMapper;
 import edu.csu.campusloop.mapper.SysDictMapper;
 import edu.csu.campusloop.mapper.UserMapper;
+import edu.csu.campusloop.service.CreditService;
 import edu.csu.campusloop.util.JsonUtil;
 import edu.csu.campusloop.vo.ItemStatusView;
 import java.util.ArrayList;
@@ -47,11 +47,11 @@ public class ItemStateService {
     private final ItemMapper items;
     private final UserMapper users;
     private final OwnershipGuard ownership;
-    private final CreditLogMapper credit;
+    private final CreditService credit;
     private final SysDictMapper dictionary;
     private final JsonUtil json;
 
-    public ItemStateService(ItemMapper items, UserMapper users, OwnershipGuard ownership, CreditLogMapper credit,
+    public ItemStateService(ItemMapper items, UserMapper users, OwnershipGuard ownership, CreditService credit,
                             SysDictMapper dictionary, JsonUtil json) {
         this.items = items;
         this.users = users;
@@ -136,24 +136,13 @@ public class ItemStateService {
     }
 
     private void awardFirstApproval(Item row) {
-        if (credit.hasPublishCredit(row.ownerId, row.id)) {
-            return;
-        }
         var rule = dictionary.findEnabled("credit_rule", "publish");
         BizException.isTrue(rule != null && rule.valueJson != null, ResultCode.SYSTEM_ERROR);
         JsonNode delta = json.parse(rule.valueJson, JsonNode.class).get("delta");
         BizException.isTrue(delta != null && delta.isInt(), ResultCode.SYSTEM_ERROR);
-        var entry = new CreditLog();
-        entry.userId = row.ownerId;
-        entry.bizType = "publish";
-        entry.bizId = row.id;
-        entry.ruleCode = "publish";
-        entry.delta = delta.intValue();
-        entry.reason = "物品首次审核通过";
-        entry.eventKey = "credit:publish:item:" + row.id;
-        BizException.isTrue(users.addCredit(row.ownerId, entry.delta) == 1, ResultCode.SYSTEM_ERROR);
-        entry.balanceAfter = users.creditBalance(row.ownerId);
-        BizException.isTrue(credit.insert(entry) == 1, ResultCode.SYSTEM_ERROR);
+        // 全平台唯一记账入口：判重、余额、流水都由 CreditService 负责，事件键与 F06 约定一致。
+        credit.apply(new CreditEvent("credit:publish:item:" + row.id, row.ownerId, "publish",
+                delta.intValue(), "publish", row.id, "物品首次审核通过"));
     }
 
     private boolean hasLiveSpace(Integer ownerId) {

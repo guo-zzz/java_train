@@ -163,18 +163,4 @@
         <if test="categoryId != null">AND category_id = #{categoryId}</if>
         ORDER BY created_at ASC, id ASC LIMIT #{limit} OFFSET #{offset}
     </select>
-    <!-- 当前读并锁定该发布者的在售物品行；审核上限判定不能在快照读上做，否则并发审核会各读旧值 -->
-    <select id="findLiveIdsForUpdate" resultType="int">
-        SELECT id FROM item
-        WHERE owner_id = #{ownerId} AND is_deleted = 0 AND status = 1
-        ORDER BY id FOR UPDATE
-    </select>
-    <update id="auditPass">
-        UPDATE item SET status = 1, audit_remark = NULL
-        WHERE id = #{id} AND is_deleted = 0 AND status = #{expected}
-    </update>
-    <update id="auditReject">
-        UPDATE item SET status = 5, audit_remark = #{remark}
-        WHERE id = #{id} AND is_deleted = 0 AND status = #{expected}
-    </update>
 </mapper>

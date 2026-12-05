@@ -32,7 +32,4 @@ public interface ItemMapper {
     long countPending(@Param("categoryId") Integer categoryId);
     java.util.List<Item> findPending(@Param("categoryId") Integer categoryId,
                                      @Param("offset") long offset, @Param("limit") int limit);
-    java.util.List<Integer> findLiveIdsForUpdate(@Param("ownerId") Integer ownerId);
-    int auditPass(@Param("id") Integer id, @Param("expected") int expected);
-    int auditReject(@Param("id") Integer id, @Param("expected") int expected, @Param("remark") String remark);
 }
