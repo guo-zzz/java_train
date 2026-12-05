@@ -24,6 +24,13 @@ public interface UserMapper {
     /** 管理员启停账号。 */
     int updateStatus(@Param("id") Integer id, @Param("status") int status);
 
+    /** 本人可改项：联系方式、头像、校区。传 null 的项保持不变。 */
+    int updateProfile(@Param("id") Integer id, @Param("phone") String phone,
+                      @Param("avatarPath") String avatarPath, @Param("campus") String campus);
+
+    /** 改密写入新摘要。 */
+    int updatePassword(@Param("id") Integer id, @Param("passwordHash") String passwordHash);
+
     int addCredit(@Param("id") Integer id, @Param("delta") int delta);
     Integer creditBalance(@Param("id") Integer id);
     java.util.List<Integer> activeClubUsers(@Param("clubId") Integer clubId);

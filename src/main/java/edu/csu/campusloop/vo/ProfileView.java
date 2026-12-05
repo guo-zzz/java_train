@@ -8,6 +8,7 @@ public record ProfileView(
     String campus,
     Integer creditScore,
     Integer verifyStatus,
-    String avatarPath
+    String avatarPath,
+    String phone
 ) {
 }
