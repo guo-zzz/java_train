@@ -36,6 +36,11 @@
         SELECT <include refid="columns"/> FROM `item`
         WHERE id = #{id} AND is_deleted = 0
     </select>
+    <select id="findByIds" resultMap="row">
+        SELECT <include refid="columns"/> FROM `item`
+        WHERE is_deleted = 0 AND id IN
+        <foreach collection="ids" item="it" open="(" separator="," close=")">#{it}</foreach>
+    </select>
     <insert id="insert" parameterType="edu.csu.campusloop.entity.Item" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO `item` SET
         <trim suffixOverrides=",">
