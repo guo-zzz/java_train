@@ -9,6 +9,7 @@ public record ItemSummary(
     String title,
     String cover,
     String conditionLevel,
+    String conditionLabel,
     String tradeMode,
     @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal price,
     String expectItem,

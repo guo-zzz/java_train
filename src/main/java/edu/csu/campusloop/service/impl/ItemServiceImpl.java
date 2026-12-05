@@ -147,7 +147,7 @@ public class ItemServiceImpl implements ItemService {
         var paths = images.findActive(item.id).stream().map(image -> image.filePath).toList();
         String rejection = item.status == Statuses.Item.REJECTED.code() ? item.auditRemark : null;
         return Result.ok(new ItemDetail(item.id, item.title, item.categoryId, item.courseId, item.specKey,
-                item.conditionLevel, item.tradeMode, item.price, item.expectItem, item.campus, item.tradePlace,
+                item.conditionLevel, conditionLabel(item.conditionLevel), item.tradeMode, item.price, item.expectItem, item.campus, item.tradePlace,
                 item.description, paths, item.status, owner.publicAlias, creditLevel(owner.creditScore), rejection));
     }
 
@@ -178,8 +178,28 @@ public class ItemServiceImpl implements ItemService {
         }
         var covers = images.findCovers(rows.stream().map(item -> item.id).toList()).stream()
                 .collect(Collectors.toMap(image -> image.itemId, image -> image.filePath));
+        var labels = conditionLabels();
         return rows.stream().map(row -> new ItemSummary(row.id, row.title, covers.get(row.id), row.conditionLevel,
-                row.tradeMode, row.price, row.expectItem, row.campus, row.status, row.createdAt)).toList();
+                labels.getOrDefault(row.conditionLevel, row.conditionLevel), row.tradeMode, row.price, row.expectItem, row.campus, row.status,
+                row.createdAt)).toList();
+    }
+
+    /**
+     * E05 成色徽标文案：一次取全部成色字典（含停用项）建映射，避免逐条回查。
+     * 取值刻意不过滤 status——字典停用只影响新发布能否选到，历史物品必须仍能展示原成色。
+     * 映射里取不到时回落到码值本身，保证前端永远有可显示文案。
+     */
+    private java.util.Map<String, String> conditionLabels() {
+        var labels = new java.util.HashMap<String, String>();
+        for (var row : dictionary.listByType("condition")) {
+            labels.put(row.dictCode, row.label == null || row.label.isBlank() ? row.dictCode : row.label);
+        }
+        return labels;
+    }
+
+    private String conditionLabel(String code) {
+        String label = conditionLabels().get(code);
+        return label == null ? code : label;
     }
 
     private Item checked(ItemPublishDto input, Integer ownerId) {
