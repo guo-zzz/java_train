@@ -1,7 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="fragments/header.jsp" %>
-<div class="site-shell ${(page eq 'dashboard' or page eq 'ledger' or page eq 'admin-audit' or page eq 'admin-config') and empty accessCode ? 'management-shell' : ''}">
+<div class="site-shell ${(page eq 'dashboard' or page eq 'ledger' or page eq 'admin-audit' or page eq 'admin-config' or page eq 'admin-report' or page eq 'admin-log') and empty accessCode ? 'management-shell' : ''}">
     <%@ include file="fragments/sidebar.jsp" %>
     <main id="main-content" class="site-main" tabindex="-1">
         <c:choose>

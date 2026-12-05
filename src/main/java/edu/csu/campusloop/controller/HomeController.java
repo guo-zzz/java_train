@@ -1,6 +1,8 @@
 package edu.csu.campusloop.controller;
 
 import edu.csu.campusloop.common.BizException;
+import edu.csu.campusloop.common.OperLogService;
+import edu.csu.campusloop.common.Page;
 import edu.csu.campusloop.common.ResultCode;
 import edu.csu.campusloop.common.Role;
 import edu.csu.campusloop.common.SessionManager;
@@ -10,19 +12,24 @@ import edu.csu.campusloop.dto.ItemIdDto;
 import edu.csu.campusloop.query.AuditQuery;
 import edu.csu.campusloop.query.ItemMyQuery;
 import edu.csu.campusloop.query.ItemSearchQuery;
+import edu.csu.campusloop.query.LogQuery;
 import edu.csu.campusloop.query.NotifyQuery;
+import edu.csu.campusloop.query.ReportListQuery;
 import edu.csu.campusloop.query.TemplateListQuery;
 import edu.csu.campusloop.service.ContentAuditService;
 import edu.csu.campusloop.service.DictService;
 import edu.csu.campusloop.service.ItemService;
 import edu.csu.campusloop.service.NotificationService;
 import edu.csu.campusloop.service.ProfileService;
+import edu.csu.campusloop.service.ReportService;
 import edu.csu.campusloop.service.TemplateService;
 import edu.csu.campusloop.service.UiPageService;
+import edu.csu.campusloop.vo.OperLogView;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -46,6 +53,7 @@ public class HomeController {
             "departure", new Module("离校清单", "集中整理离校前需要流转的物品。", "暂无离校清单", true),
             "activity", new Module("校园活动", "查看校园内的循环流转与公益活动。", "暂无公开活动", false));
     private static final ZoneId CAMPUS_ZONE = ZoneId.of("Asia/Shanghai");
+    private static final DateTimeFormatter LOG_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     /** 与 DictServiceImpl 的类型白名单保持一致，避免页面把非法类型传进服务层。 */
     private static final Set<String> DICT_TYPES =
@@ -59,10 +67,13 @@ public class HomeController {
     private final ProfileService profiles;
     private final ContentAuditService audits;
     private final DictService dictionaries;
+    private final ReportService reports;
+    private final OperLogService logs;
 
     public HomeController(SessionManager sessions, ItemService items, NotificationService notifications,
                           UiPageService pages, TemplateService templates, ProfileService profiles,
-                          ContentAuditService audits, DictService dictionaries) {
+                          ContentAuditService audits, DictService dictionaries, ReportService reports,
+                          OperLogService logs) {
         this.sessions = sessions;
         this.items = items;
         this.notifications = notifications;
@@ -71,6 +82,8 @@ public class HomeController {
         this.profiles = profiles;
         this.audits = audits;
         this.dictionaries = dictionaries;
+        this.reports = reports;
+        this.logs = logs;
     }
 
     @ModelAttribute
@@ -124,7 +137,7 @@ public class HomeController {
     @GetMapping("/pages/login")
     public String login(@RequestParam(defaultValue = "") String next, Model model) {
         model.addAttribute("campuses", pages.campuses());
-        if (next.matches("/pages/(publish|profile|messages|dashboard|ledger|admin/audit|admin/config|modules/(chat|swap|departure))")) {
+        if (next.matches("/pages/(publish|profile|messages|dashboard|ledger|admin/audit|admin/config|admin/report|admin/log|modules/(chat|swap|departure))")) {
             model.addAttribute("afterLogin", next);
         }
         return view(model, "login", "登录");
@@ -214,6 +227,36 @@ public class HomeController {
             model.addAttribute("templates", templates.list(templateQuery).data().list());
         }
         return view(model, "admin-config", "基础配置");
+    }
+
+    @GetMapping("/pages/admin/report")
+    public String adminReport(ReportListQuery query, Model model) {
+        if (allowed(model, Role.ADMIN, "/pages/admin/report")) {
+            model.addAttribute("results", reports.list(query).data());
+            model.addAttribute("reportStatus", query.getStatus());
+        }
+        return view(model, "admin-report", "举报处理");
+    }
+
+    @GetMapping("/pages/admin/log")
+    public String adminLog(LogQuery query, Model model) {
+        if (allowed(model, Role.ADMIN, "/pages/admin/log")) {
+            model.addAttribute("logQuery", query);
+            // 表单回填与分页链接都要 yyyy-MM-dd HH:mm:ss，交给页面自己拼会丢掉秒导致回绑失败。
+            model.addAttribute("logFrom", query.getFrom() == null ? "" : query.getFrom().format(LOG_TIME));
+            model.addAttribute("logTo", query.getTo() == null ? "" : query.getTo().format(LOG_TIME));
+            try {
+                model.addAttribute("results", logs.query(query).data());
+            } catch (BizException failure) {
+                // 区间填反属于用户输入问题，给回提示比抛到全局处理器留一个空白页更好。
+                if (failure.resultCode() != ResultCode.PARAM_ERROR) {
+                    throw failure;
+                }
+                model.addAttribute("logError", "结束时间不能早于开始时间，请调整区间后重试。");
+                model.addAttribute("results", new Page<OperLogView>(0, List.of(), 0, 1, 12));
+            }
+        }
+        return view(model, "admin-log", "操作日志");
     }
 
     @GetMapping("/pages/ledger")

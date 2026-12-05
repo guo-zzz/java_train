@@ -818,6 +818,119 @@
         });
     }
 
+    const reportRoot = document.querySelector("[data-report-root]");
+    if (reportRoot) {
+        const reportForm = document.querySelector("[data-report-form]");
+        // 面板与「查看证据」按钮不能共用属性名，否则选择器会先命中按钮。
+        const evidence = document.querySelector("[data-evidence-panel]");
+        let handling = null;
+
+        reportRoot.addEventListener("click", event => {
+            const claim = ordinaryClick(event, "[data-report-claim]");
+            if (claim) {
+                event.preventDefault();
+                const id = claim.dataset.reportClaim;
+                withButton(claim, async () => {
+                    await api("/api/admin/report/claim", { method: "POST", operation: "report-claim-" + id,
+                        body: { reportId: Number(id) } });
+                    toast("已认领举报 #" + id + "，现在可以查看证据并处置。", "success");
+                    setTimeout(() => location.reload(), 900);
+                });
+                return;
+            }
+            const view = ordinaryClick(event, "[data-report-evidence]");
+            if (view) {
+                event.preventDefault();
+                const id = view.dataset.reportEvidence;
+                withButton(view, async () => {
+                    const list = await api("/api/admin/report/evidence?reportId=" + encodeURIComponent(id));
+                    const items = list.map(item => {
+                        const li = node("li");
+                        const head = node("div", "evidence-head");
+                        head.append(node("span", "", item.senderAlias || "未知发送者"),
+                            node("span", "", String(item.createdAt || "").replace("T", " ")));
+                        li.append(head, node("p", "evidence-body", item.content || ""));
+                        return li;
+                    });
+                    evidence.querySelector("[data-evidence-scope]").textContent = "#" + id;
+                    evidence.querySelector("[data-evidence-list]").replaceChildren(...items);
+                    evidence.querySelector("[data-evidence-empty]").hidden = items.length > 0;
+                    evidence.hidden = false;
+                    evidence.scrollIntoView({ block: "start" });
+                });
+                return;
+            }
+            const handle = ordinaryClick(event, "[data-report-handle]");
+            if (handle) {
+                event.preventDefault();
+                handling = Number(handle.dataset.reportHandle);
+                reportForm.reset();
+                reportForm.classList.remove("was-validated");
+                reportForm.hidden = false;
+                reportForm.querySelector("[data-report-form-scope]").textContent = "#" + handling;
+                reportForm.scrollIntoView({ block: "center" });
+                reportForm.elements.action.focus();
+            }
+        });
+
+        reportForm.querySelector("[data-report-cancel]").addEventListener("click", () => {
+            reportForm.hidden = true;
+            reportForm.classList.remove("was-validated");
+        });
+        evidence.querySelector("[data-evidence-close]").addEventListener("click", () => {
+            evidence.hidden = true;
+        });
+
+        reportForm.addEventListener("submit", event => {
+            event.preventDefault();
+            if (!valid(reportForm)) return;
+            withButton(reportForm.querySelector('button[type="submit"]'), async () => {
+                await api("/api/admin/report/handle", { method: "POST", body: {
+                    reportId: handling,
+                    action: reportForm.elements.action.value,
+                    remark: reportForm.elements.remark.value.trim()
+                } });
+                toast("举报 #" + handling + " 已处置。", "success");
+                setTimeout(() => location.reload(), 900);
+            });
+        });
+    }
+
+    const logForm = document.querySelector("#log-form");
+    if (logForm) {
+        // datetime-local 的值是 2026-12-05T23:00，后端按 yyyy-MM-dd HH:mm:ss 绑定，缺秒会回绑失败。
+        function logTimes() {
+            for (const local of logForm.querySelectorAll("[data-log-local]")) {
+                const hidden = logForm.querySelector('[data-log-hidden="' + local.dataset.logLocal + '"]');
+                hidden.value = local.value
+                    ? local.value.replace("T", " ") + (local.value.length === 16 ? ":00" : "")
+                    : "";
+            }
+        }
+
+        function logOrderOk() {
+            const from = logForm.elements.from.value;
+            const to = logForm.elements.to.value;
+            if (from && to && to < from) {
+                toast("结束时间不能早于开始时间。");
+                return false;
+            }
+            return true;
+        }
+
+        logForm.addEventListener("submit", event => {
+            logTimes();
+            if (!logOrderOk()) event.preventDefault();
+        });
+
+        logForm.querySelector("[data-export]").addEventListener("click", event => {
+            logTimes();
+            if (!logOrderOk()) return;
+            const button = event.currentTarget;
+            withButton(button, () => api(button.dataset.export + "?" + parameters(logForm), { file: true }));
+        });
+    }
+
     const publish = document.querySelector("#publish-form");
     if (publish) {
         const mode = publish.elements.tradeMode;

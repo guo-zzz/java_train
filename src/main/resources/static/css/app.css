@@ -167,6 +167,17 @@ h3 { font-size: 1rem; }
 .dict-value { max-width: 20rem; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
 .dict-status { display: inline-block; padding: .12rem .45rem; border-radius: .4rem; background: var(--green-pale); color: var(--green-dark); font-size: .78rem; }
 .dict-status.is-off { background: #eef0ef; color: var(--muted); }
+.dict-status.is-pending { background: #fdf1dd; color: #8a5a08; }
+.dict-status.is-doing { background: #e4eefc; color: #1d4a8a; }
+.dict-status.is-fail { background: #fbe7e2; color: #b3261e; }
+.report-reason { max-width: 22rem; }
+.evidence-list { list-style: none; display: grid; gap: .55rem; margin: .6rem 0 0; padding: 0; }
+.evidence-list li { padding: .6rem .75rem; background: #f6f8f7; border: 1px solid var(--line); border-radius: .5rem; }
+.evidence-list .evidence-head { display: flex; flex-wrap: wrap; gap: .2rem .8rem; color: var(--muted); font-size: .8rem; }
+.evidence-list .evidence-body { margin: .3rem 0 0; overflow-wrap: anywhere; }
+.log-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.log-summary { max-width: 26rem; overflow-wrap: anywhere; font-size: .85rem; color: var(--muted); }
+.log-filters > .log-time-field { flex: 1 1 12.5rem; max-width: 19rem; }
 .dict-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem; }
 .credit-score { flex-shrink: 0; color: var(--muted); font-size: .9rem; white-space: nowrap; }
 .credit-score strong { margin-left: .25rem; color: var(--green); font-size: 1.25rem; }
