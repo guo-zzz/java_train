@@ -9,6 +9,7 @@ import edu.csu.campusloop.query.NotifyQuery;
 import edu.csu.campusloop.service.FileStorageService;
 import edu.csu.campusloop.service.NotificationService;
 import edu.csu.campusloop.service.TemplateService;
+import edu.csu.campusloop.service.impl.ItemStateService;
 import edu.csu.campusloop.service.impl.NotificationServiceImpl;
 import edu.csu.campusloop.service.impl.TemplateServiceImpl;
 import edu.csu.campusloop.util.HashUtil;
@@ -262,6 +263,7 @@ class FoundationSmoke {
             require(scalar("SELECT COUNT(*) FROM notify WHERE event_key LIKE 'departure:remind:%'") == 1,
                     "a failed outbox record did not stop other work");
             fileFlows(app, port, directory, alice, bob, user, other, plaintext);
+            concurrentApprovals(app, digest);
             var bobSecondSession = new Browser(port);
             bobSecondSession.refreshToken();
             bobSecondSession.login("qa_bob", plaintext);
@@ -285,6 +287,11 @@ class FoundationSmoke {
         String publish = "/api/item/publish";
         String update = "/api/item/update";
         var initial = itemFields(null, List.of());
+        int templateId = scalar("SELECT MIN(id) FROM item_template");
+        var invalidTemplate = itemFields(null, List.of());
+        invalidTemplate.put("templateId", List.of(Integer.toString(templateId)));
+        invalidTemplate.put("expectItem", List.of("consignment cannot have an exchange request"));
+        multipart(alice, publish, invalidTemplate, List.of(firstImage), "template-still-validated", 1001);
         int baseline = scalar("SELECT COUNT(*) FROM item");
         Path uploadRoot = directory.resolve("upload");
         Path staging = uploadRoot.resolve(".staging");
@@ -303,6 +310,10 @@ class FoundationSmoke {
         var response = multipart(alice, publish, initial, List.of(firstImage, secondImage), "webp-publish", 0);
         require(response.get("status").intValue() == 0, "publishing returns pending status");
         int id = response.get("itemId").intValue();
+        var guest = new Browser(port);
+        guest.json("/api/item/detail?itemId=" + id, null, null, 1006);
+        bob.json("/api/item/detail?itemId=" + id, null, null, 1006);
+        alice.json("/api/item/offShelf", "{\"itemId\":" + id + "}", "cannot-off-shelf-pending", 2005);
         require(multipart(alice, publish, initial, List.of(firstImage, secondImage), "webp-publish", 0).equals(response),
                 "multipart publication replays only once");
         int first = scalar("SELECT id FROM item_image WHERE item_id=" + id + " AND sort_no=0");
@@ -355,6 +366,33 @@ class FoundationSmoke {
                 scalar("SELECT COUNT(*) FROM item") == baseline + 1 &&
                 alice.json("/api/item/detail?itemId=" + id, null, null, 0).equals(current),
                 "DB rollback compensates only newly promoted files");
+        int adminId = user("qa_file_admin", app.getBean(BCryptPasswordEncoder.class).encode(plaintext));
+        db.update("UPDATE user SET role='admin' WHERE id=?", adminId);
+        var states = app.getBean(ItemStateService.class);
+        int beforeCredit = scalar("SELECT credit_score FROM user WHERE id=" + userId);
+        String event = "SELECT COUNT(*) FROM credit_log WHERE event_key='credit:publish:item:" + id + "'";
+        require(scalar(event) == 0, "submission does not award credit");
+        require(review(states, adminId, id, false, "") == 1001, "rejection requires reason");
+        require(review(states, adminId, id, false, "QA rejection reason") == 0, "admin rejects pending item");
+        var rejected = alice.json("/api/item/detail?itemId=" + id, null, null, 0);
+        require(rejected.get("status").intValue() == 5 && rejected.get("auditRemark").stringValue().equals("QA rejection reason"),
+                "owner can see rejection and reason");
+        guest.json("/api/item/detail?itemId=" + id, null, null, 1006);
+        int retained = scalar("SELECT id FROM item_image WHERE item_id=" + id + " AND sort_no=1");
+        var resubmission = itemFields(id, List.of(second, retained));
+        multipart(alice, update, resubmission, List.of(), "resubmit-rejected", 0);
+        require(review(states, adminId, id, true, null) == 0, "admin approves pending item");
+        var publicItem = guest.json("/api/item/detail?itemId=" + id, null, null, 0);
+        require(publicItem.get("status").intValue() == 1 && !publicItem.has("auditRemark"), "approval makes the item public");
+        require(scalar(event) == 1 && scalar("SELECT credit_score FROM user WHERE id=" + userId) == beforeCredit + 2,
+                "first approval awards +2 once");
+        multipart(alice, update, resubmission, List.of(), "resubmit-live", 0);
+        require(review(states, adminId, id, true, null) == 0 && scalar(event) == 1
+                && scalar("SELECT credit_score FROM user WHERE id=" + userId) == beforeCredit + 2, "reapproval adds no credit");
+        bob.json("/api/item/offShelf", "{\"itemId\":" + id + "}", "foreign-off-shelf", 1003);
+        require(alice.json("/api/item/offShelf", "{\"itemId\":" + id + "}", "owner-off-shelf", 0)
+                .get("status").intValue() == 4, "owner can take a live item off shelf");
+        guest.json("/api/item/detail?itemId=" + id, null, null, 1006);
         db.update("""
             INSERT INTO report(reporter_id,target_type,target_id,reason,evidence_json)
             VALUES (?,'item',?,'qa report',JSON_OBJECT('imageId',?))
@@ -366,8 +404,6 @@ class FoundationSmoke {
                 storage.load(firstPath).exists() && storage.load(secondPath).exists() && filesUnder(pictures) == past,
                 "logical item deletion preserves replaced, retained and referenced files");
 
-        int adminId = user("qa_file_admin", app.getBean(BCryptPasswordEncoder.class).encode(plaintext));
-        db.update("UPDATE user SET role='admin' WHERE id=?", adminId);
         var admin = new Browser(port);
         admin.refreshToken();
         admin.login("qa_file_admin", plaintext);
@@ -447,6 +483,45 @@ class FoundationSmoke {
         require(scalar("SELECT COUNT(*) FROM oper_log WHERE operation IN ('export.stats','export.logs','export.ledger')") == 3,
                 "three successful export authorizations audited");
         System.out.println("PASS: multipart WebP, size/count/MIME/traversal, retained cover/history, publish/edit rollback, PDF generation/proof, QR and Excel streams.");
+    }
+
+    static void concurrentApprovals(org.springframework.context.ConfigurableApplicationContext app, String digest) throws Exception {
+        int owner = user("qa_live_cap", digest);
+        int admin = scalar("SELECT id FROM user WHERE username='qa_file_admin'");
+        for (int number = 0; number < 9; number++) {
+            item("qa-live-" + number, owner);
+        }
+        int first = item("qa-cap-first", owner);
+        int second = item("qa-cap-second", owner);
+        db.update("UPDATE item SET status=0 WHERE id IN (?,?)", first, second);
+        var states = app.getBean(ItemStateService.class);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var start = new java.util.concurrent.CyclicBarrier(2);
+            var outcomes = pool.invokeAll(List.<java.util.concurrent.Callable<Integer>>of(
+                    () -> { start.await(); return review(states, admin, first, true, null); },
+                    () -> { start.await(); return review(states, admin, second, true, null); }));
+            require(outcomes.stream().map(future -> future.resultNow()).sorted().toList().equals(List.of(0, 2003)),
+                    "concurrent approvals share the publisher limit");
+        }
+        require(scalar("SELECT COUNT(*) FROM item WHERE status=1 AND owner_id=" + owner) == 10
+                && scalar("SELECT COUNT(*) FROM credit_log WHERE user_id=" + owner) == 1,
+                "one approval publishes the tenth item and awards credit once");
+        System.out.println("PASS: item approval and rejection, first +2, off-shelf, and concurrent live limit.");
+    }
+
+    static int review(ItemStateService states, int admin, int item, boolean pass, String reason) throws Exception {
+        var bind = UserContext.class.getDeclaredMethod("bind", UserContext.Principal.class);
+        var clear = UserContext.class.getDeclaredMethod("clear");
+        bind.setAccessible(true);
+        clear.setAccessible(true);
+        bind.invoke(null, new UserContext.Principal(admin, Role.ADMIN, "main", null, 3));
+        try {
+            return states.review(item, pass, reason).code();
+        } catch (BizException failure) {
+            return failure.resultCode().code();
+        } finally {
+            clear.invoke(null);
+        }
     }
 
     static java.util.Map<String, List<String>> itemFields(Integer id, List<Integer> retained) {

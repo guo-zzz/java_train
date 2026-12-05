@@ -27,9 +27,8 @@ public class OwnershipGuard {
 
     public UserContext.Principal requireVerifiedStudent() {
         var user = UserContext.require();
-        BizException.isTrue(user.role() == Role.STUDENT
-                && (Integer.valueOf(Statuses.Verify.EMAIL_VERIFIED.code()).equals(user.verifyStatus())
-                || Integer.valueOf(Statuses.Verify.APPROVED.code()).equals(user.verifyStatus())), ResultCode.FORBIDDEN);
+        BizException.isTrue(user.role() == Role.STUDENT && Statuses.Verify.permitsStudentActivity(user.verifyStatus()),
+                ResultCode.FORBIDDEN);
         return user;
     }
 

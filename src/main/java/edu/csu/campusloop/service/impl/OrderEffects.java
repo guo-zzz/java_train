@@ -9,7 +9,6 @@ import edu.csu.campusloop.entity.ExchangeOrder;
 import edu.csu.campusloop.mapper.CreditLogMapper;
 import edu.csu.campusloop.mapper.DemandMapper;
 import edu.csu.campusloop.mapper.DemandMatchMapper;
-import edu.csu.campusloop.mapper.ItemMapper;
 import edu.csu.campusloop.mapper.SysDictMapper;
 import edu.csu.campusloop.mapper.UserMapper;
 import edu.csu.campusloop.util.JsonUtil;
@@ -22,7 +21,7 @@ import tools.jackson.databind.JsonNode;
 
 @Component
 public class OrderEffects {
-    private final ItemMapper items;
+    private final ItemStateService itemStates;
     private final DemandMapper demands;
     private final DemandMatchMapper matches;
     private final CreditLogMapper credit;
@@ -31,10 +30,10 @@ public class OrderEffects {
     private final JsonUtil json;
     private final NotifyOutboxService outbox;
 
-    public OrderEffects(ItemMapper items, DemandMapper demands, DemandMatchMapper matches,
+    public OrderEffects(ItemStateService itemStates, DemandMapper demands, DemandMatchMapper matches,
                         CreditLogMapper credit, UserMapper users, SysDictMapper dicts,
                         JsonUtil json, NotifyOutboxService outbox) {
-        this.items = items;
+        this.itemStates = itemStates;
         this.demands = demands;
         this.matches = matches;
         this.credit = credit;
@@ -46,7 +45,7 @@ public class OrderEffects {
 
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)
     public void complete(ExchangeOrder order, LocalDateTime now) {
-        updateItems(order, Statuses.Item.COMPLETE.code());
+        updateItems(order, Statuses.Item.COMPLETE);
         if (order.demandId != null && demands.satisfy(order.demandId, now) == 1) {
             matches.satisfy(order.demandId, order.itemId);
             matches.invalidate(order.demandId, order.itemId);
@@ -75,17 +74,12 @@ public class OrderEffects {
 
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)
     public void release(ExchangeOrder order) {
-        updateItems(order, Statuses.Item.LIVE.code());
+        updateItems(order, Statuses.Item.LIVE);
     }
 
-    private void updateItems(ExchangeOrder order, int nextStatus) {
-        var ids = new TreeSet<Integer>();
-        ids.add(order.itemId);
-        if (order.offerItemId != null) {
-            ids.add(order.offerItemId);
-        }
-        for (Integer item : ids) {
-            BizException.isTrue(items.resolveOrderItem(item, order.id, nextStatus) == 1, ResultCode.INVALID_STATE);
-        }
+    private void updateItems(ExchangeOrder order, Statuses.Item next) {
+        var ids = order.offerItemId == null ? java.util.List.of(order.itemId)
+                : java.util.List.of(order.itemId, order.offerItemId);
+        itemStates.resolve(ids, ItemStateService.LockSource.ORDER, order.id, next);
     }
 }

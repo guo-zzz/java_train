@@ -23,6 +23,7 @@
                     <c:if test="${not empty item.expectItem}"><dt>希望交换</dt><dd><c:out value="${item.expectItem}"/></dd></c:if>
                     <dt>发布者代号</dt><dd><c:out value="${item.publisherAlias}"/></dd>
                 </dl>
+                <c:if test="${not empty item.auditRemark}"><h3>驳回原因</h3><p class="preserve-lines"><c:out value="${item.auditRemark}"/></p></c:if>
                 <c:if test="${not empty item.description}"><h3>物品说明</h3><p class="preserve-lines"><c:out value="${item.description}"/></p></c:if>
             </section>
         </div>

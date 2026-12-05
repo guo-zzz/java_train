@@ -8,4 +8,5 @@ import org.apache.ibatis.annotations.Param;
 public interface CreditLogMapper {
     CreditLog findById(@Param("id") Integer id);
     int insert(CreditLog row);
+    boolean hasPublishCredit(@Param("userId") Integer userId, @Param("itemId") Integer itemId);
 }

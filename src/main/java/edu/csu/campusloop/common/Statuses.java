@@ -30,6 +30,10 @@ public final class Statuses {
         public int code() {
             return code;
         }
+
+        public static boolean permitsStudentActivity(Integer status) {
+            return status != null && (status == EMAIL_VERIFIED.code() || status == APPROVED.code());
+        }
     }
 
     public enum Category {

@@ -12,7 +12,11 @@ public interface ItemMapper {
     Item findForUpdate(@Param("id") Integer id);
     int reserve(@Param("id") Integer id, @Param("ownerId") Integer ownerId,
                 @Param("lockType") String lockType, @Param("lockRefId") Integer lockRefId);
-    int resolveOrderItem(@Param("id") Integer id, @Param("orderId") Integer orderId, @Param("nextStatus") int nextStatus);
+    int resolveReservation(@Param("id") Integer id, @Param("lockType") String lockType,
+                           @Param("lockRefId") Integer lockRefId, @Param("nextStatus") int nextStatus);
+    int transitionUnreserved(@Param("id") Integer id, @Param("oldStatus") int oldStatus,
+                             @Param("nextStatus") int nextStatus, @Param("auditRemark") String auditRemark);
+    java.util.List<Integer> liveIdsForShare(@Param("ownerId") Integer ownerId, @Param("limit") int limit);
 
     int updateSubmission(@Param("row") Item row, @Param("oldStatus") int oldStatus);
     boolean hasActiveTrade(@Param("id") Integer id);
