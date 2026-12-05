@@ -1,12 +1,13 @@
 <%@ page pageEncoding="UTF-8" %>
 <c:choose>
-    <c:when test="${(page eq 'dashboard' or page eq 'ledger' or page eq 'admin-audit') and empty accessCode}">
+    <c:when test="${(page eq 'dashboard' or page eq 'ledger' or page eq 'admin-audit' or page eq 'admin-config') and empty accessCode}">
         <aside class="management-sidebar">
             <nav aria-label="角色菜单">
                 <p class="sidebar-heading">${role eq 'admin' ? '管理工作台' : '社团工作台'}</p>
                 <c:if test="${role eq 'admin'}">
                     <a href="${ctx}/pages/dashboard" ${page eq 'dashboard' ? 'aria-current="page"' : ''}>数据看板</a>
                     <a href="${ctx}/pages/admin/audit" ${page eq 'admin-audit' ? 'aria-current="page"' : ''}>物品审核</a>
+                    <a href="${ctx}/pages/admin/config" ${page eq 'admin-config' ? 'aria-current="page"' : ''}>基础配置</a>
                 </c:if>
                 <c:if test="${role eq 'club'}"><a aria-current="page" href="${ctx}/pages/ledger">捐赠台账</a></c:if>
                 <a href="${ctx}/pages/messages">消息中心</a>

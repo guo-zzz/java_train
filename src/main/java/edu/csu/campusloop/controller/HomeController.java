@@ -13,6 +13,7 @@ import edu.csu.campusloop.query.ItemSearchQuery;
 import edu.csu.campusloop.query.NotifyQuery;
 import edu.csu.campusloop.query.TemplateListQuery;
 import edu.csu.campusloop.service.ContentAuditService;
+import edu.csu.campusloop.service.DictService;
 import edu.csu.campusloop.service.ItemService;
 import edu.csu.campusloop.service.NotificationService;
 import edu.csu.campusloop.service.ProfileService;
@@ -24,6 +25,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
@@ -45,6 +47,10 @@ public class HomeController {
             "activity", new Module("校园活动", "查看校园内的循环流转与公益活动。", "暂无公开活动", false));
     private static final ZoneId CAMPUS_ZONE = ZoneId.of("Asia/Shanghai");
 
+    /** 与 DictServiceImpl 的类型白名单保持一致，避免页面把非法类型传进服务层。 */
+    private static final Set<String> DICT_TYPES =
+            Set.of("condition", "campus", "place", "credit_rule", "credit_level");
+
     private final SessionManager sessions;
     private final ItemService items;
     private final NotificationService notifications;
@@ -52,10 +58,11 @@ public class HomeController {
     private final TemplateService templates;
     private final ProfileService profiles;
     private final ContentAuditService audits;
+    private final DictService dictionaries;
 
     public HomeController(SessionManager sessions, ItemService items, NotificationService notifications,
                           UiPageService pages, TemplateService templates, ProfileService profiles,
-                          ContentAuditService audits) {
+                          ContentAuditService audits, DictService dictionaries) {
         this.sessions = sessions;
         this.items = items;
         this.notifications = notifications;
@@ -63,6 +70,7 @@ public class HomeController {
         this.templates = templates;
         this.profiles = profiles;
         this.audits = audits;
+        this.dictionaries = dictionaries;
     }
 
     @ModelAttribute
@@ -116,7 +124,7 @@ public class HomeController {
     @GetMapping("/pages/login")
     public String login(@RequestParam(defaultValue = "") String next, Model model) {
         model.addAttribute("campuses", pages.campuses());
-        if (next.matches("/pages/(publish|profile|messages|dashboard|ledger|admin/audit|modules/(chat|swap|departure))")) {
+        if (next.matches("/pages/(publish|profile|messages|dashboard|ledger|admin/audit|admin/config|modules/(chat|swap|departure))")) {
             model.addAttribute("afterLogin", next);
         }
         return view(model, "login", "登录");
@@ -190,6 +198,16 @@ public class HomeController {
             model.addAttribute("results", audits.itemPending(query).data());
         }
         return view(model, "admin-audit", "内容审核后台");
+    }
+
+    @GetMapping("/pages/admin/config")
+    public String adminConfig(@RequestParam(required = false) String type, Model model) {
+        if (allowed(model, Role.ADMIN, "/pages/admin/config")) {
+            String current = type != null && DICT_TYPES.contains(type) ? type : "condition";
+            model.addAttribute("dictType", current);
+            model.addAttribute("entries", dictionaries.get(current).data());
+        }
+        return view(model, "admin-config", "基础配置");
     }
 
     @GetMapping("/pages/ledger")

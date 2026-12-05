@@ -505,6 +505,188 @@
         syncSelection();
     }
 
+    const dictionary = document.querySelector("[data-dict-root]");
+    if (dictionary) {
+        const form = document.querySelector("[data-dict-form]");
+        let type = dictionary.dataset.dictType;
+        let editing = null;
+
+        function syncTabs() {
+            for (const link of dictionary.querySelectorAll("[data-dict-link]")) {
+                const active = link.dataset.dictLink === type;
+                link.classList.toggle("btn-primary", active);
+                link.classList.toggle("btn-outline-secondary", !active);
+                if (active) link.setAttribute("aria-current", "true");
+                else link.removeAttribute("aria-current");
+            }
+        }
+
+        function renderRows(list) {
+            const tbody = dictionary.querySelector("[data-dict-rows]");
+            tbody.replaceChildren(...list.map(row => {
+                const tr = node("tr");
+                tr.dataset.dictRow = row.dictCode;
+                tr.dataset.label = row.label;
+                tr.dataset.value = row.valueJson == null ? "" : JSON.stringify(row.valueJson);
+                tr.dataset.sort = row.sortNo == null ? 0 : row.sortNo;
+                tr.dataset.status = row.status == null ? 0 : row.status;
+                const code = node("td");
+                code.append(node("code", "", row.dictCode));
+                const value = node("td", "dict-value", row.valueJson == null ? "—" : JSON.stringify(row.valueJson));
+                const status = node("td");
+                status.append(node("span", row.status === 1 ? "dict-status" : "dict-status is-off",
+                    row.status === 1 ? "启用" : "停用"));
+                const actions = node("td", "row-actions");
+                const edit = node("button", "btn btn-link btn-sm", "编辑");
+                edit.type = "button";
+                edit.dataset.dictEdit = "";
+                const toggle = node("button", "btn btn-link btn-sm", row.status === 1 ? "停用" : "启用");
+                toggle.type = "button";
+                toggle.dataset.dictToggle = "";
+                const remove = node("button", "btn btn-link btn-sm text-danger", "删除");
+                remove.type = "button";
+                remove.dataset.dictDelete = "";
+                actions.append(edit, toggle, remove);
+                tr.append(code, node("td", "", row.label), value,
+                    node("td", "", String(row.sortNo == null ? 0 : row.sortNo)), status, actions);
+                return tr;
+            }));
+            const empty = list.length === 0;
+            dictionary.querySelector("[data-dict-table]").hidden = empty;
+            dictionary.querySelector("[data-dict-empty]").hidden = !empty;
+            dictionary.querySelector("[data-dict-total]").textContent = list.length + " 项";
+        }
+
+        async function load(next) {
+            dictionary.setAttribute("aria-busy", "true");
+            try {
+                const list = await api("/api/admin/dict/" + encodeURIComponent(next));
+                type = next;
+                form.hidden = true;
+                syncTabs();
+                renderRows(list);
+                history.replaceState(null, "", context + "/pages/admin/config?type=" + encodeURIComponent(next));
+            } catch (error) {
+                showError(error);
+            } finally {
+                dictionary.removeAttribute("aria-busy");
+            }
+        }
+
+        function openForm(row) {
+            editing = row ? row.dictCode : null;
+            form.hidden = false;
+            form.classList.remove("was-validated");
+            form.elements.dictCode.value = row ? row.dictCode : "";
+            form.elements.dictCode.readOnly = Boolean(row);
+            form.elements.label.value = row ? row.label : "";
+            form.elements.sortNo.value = row ? row.sortNo : 0;
+            form.elements.valueJson.value = row ? row.valueText : "";
+            form.querySelector("[data-dict-form-title]").textContent = row ? "编辑条目" : "新增条目";
+            form.querySelector("[data-dict-form-hint]").textContent = row
+                ? "编码不可修改；附加值留空表示不修改已有内容。"
+                : "编码用于业务数据引用，创建后不可修改。";
+            form.scrollIntoView({ block: "center" });
+            (row ? form.elements.label : form.elements.dictCode).focus();
+        }
+
+        function act(button, task) {
+            return withButton(button, async () => {
+                try {
+                    await task();
+                } catch (error) {
+                    showError(error);
+                }
+            });
+        }
+
+        dictionary.addEventListener("click", event => {
+            const link = ordinaryClick(event, "a[data-dict-link]");
+            if (link) {
+                event.preventDefault();
+                load(link.dataset.dictLink);
+                return;
+            }
+            const trigger = event.target.closest("[data-dict-edit], [data-dict-toggle], [data-dict-delete]");
+            if (!trigger) return;
+            const row = trigger.closest("[data-dict-row]");
+            if (!row) return;
+            if (trigger.hasAttribute("data-dict-edit")) {
+                openForm({
+                    dictCode: row.dataset.dictRow,
+                    label: row.dataset.label,
+                    valueText: row.dataset.value,
+                    sortNo: row.dataset.sort
+                });
+                return;
+            }
+            if (trigger.hasAttribute("data-dict-toggle")) {
+                const status = Number(row.dataset.status) === 1 ? 0 : 1;
+                act(trigger, async () => {
+                    await api("/api/admin/dict/" + encodeURIComponent(type), {
+                        method: "PUT",
+                        body: { dictCode: row.dataset.dictRow, status },
+                        operation: "dict-status"
+                    });
+                    await load(type);
+                    toast(status === 1 ? "已启用该条目。" : "已停用该条目。", "ok");
+                });
+                return;
+            }
+            if (!confirm("删除后该编码不可再次使用，确定删除「" + row.dataset.label + "」？")) return;
+            act(trigger, async () => {
+                await api("/api/admin/dict/" + encodeURIComponent(type), {
+                    method: "DELETE",
+                    body: { dictCode: row.dataset.dictRow },
+                    operation: "dict-delete"
+                });
+                await load(type);
+                toast("已删除该条目。", "ok");
+            });
+        });
+
+        dictionary.querySelector("[data-dict-new]").addEventListener("click", () => openForm(null));
+        form.querySelector("[data-dict-cancel]").addEventListener("click", () => {
+            form.hidden = true;
+            form.classList.remove("was-validated");
+        });
+
+        form.addEventListener("submit", event => {
+            event.preventDefault();
+            if (!valid(form)) return;
+            const raw = form.elements.valueJson.value.trim();
+            let valueJson = null;
+            if (raw) {
+                try {
+                    valueJson = JSON.parse(raw);
+                } catch {
+                    toast("附加值必须是合法 JSON，或留空。");
+                    form.elements.valueJson.focus();
+                    return;
+                }
+            }
+            const editingRow = Boolean(editing);
+            const body = {
+                dictCode: editingRow ? editing : form.elements.dictCode.value.trim(),
+                label: form.elements.label.value.trim(),
+                valueJson,
+                sortNo: Number(form.elements.sortNo.value || 0)
+            };
+            act(form.querySelector('button[type="submit"]'), async () => {
+                await api("/api/admin/dict/" + encodeURIComponent(type), {
+                    method: editingRow ? "PUT" : "POST",
+                    body,
+                    operation: "dict-save"
+                });
+                form.hidden = true;
+                await load(type);
+                toast(editingRow ? "已保存修改。" : "已新增条目。", "ok");
+            });
+        });
+
+        syncTabs();
+    }
+
     const publish = document.querySelector("#publish-form");
     if (publish) {
         const mode = publish.elements.tradeMode;
