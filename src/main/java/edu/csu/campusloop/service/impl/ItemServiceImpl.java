@@ -98,13 +98,16 @@ public class ItemServiceImpl implements ItemService {
     @Transactional(rollbackFor = Exception.class)
     public Result<ItemPublishView> update(ItemUpdateDto input) {
         ownership.requireVerifiedStudent();
-        var kept = input.keepImageIds() == null ? List.<Integer>of() : input.keepImageIds();
-        // 浏览器在未选文件时仍会提交一个空文件段，先剔除再计数与落盘。
-        var uploads = realFiles(input.images());
-        validator.validateCount(kept.size(), uploads.size());
         var previous = states.owned(input.itemId());
         states.requireEditable(previous);
         var current = images.findActive(previous.id);
+        // API-005 约定 keepImageIds 为选填：缺省表示保留当前全部图片，只有显式传空数组才表示不保留。
+        var kept = input.keepImageIds() == null
+                ? current.stream().map(image -> image.id).toList()
+                : input.keepImageIds();
+        // 浏览器在未选文件时仍会提交一个空文件段，先剔除再计数与落盘。
+        var uploads = realFiles(input.images());
+        validator.validateCount(kept.size(), uploads.size());
         itemImages.validateRetention(current, kept);
         var item = checked(new ItemPublishDto(input.title(), input.categoryId(), input.courseId(), input.specKey(),
                 input.conditionLevel(), input.tradeMode(), input.campus(), uploads, input.expectItem(),
