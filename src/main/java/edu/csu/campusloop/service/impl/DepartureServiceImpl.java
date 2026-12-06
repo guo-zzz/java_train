@@ -133,7 +133,7 @@ public class DepartureServiceImpl implements DepartureService {
                 summaryOf(found.get(row.itemId), covers.get(row.itemId)),
                 row.authorized != null && row.authorized == AUTHORIZED, row.status)).toList();
         int authorized = (int) views.stream().filter(DepartureItemView::authorized).count();
-        return Result.ok(new DepartureView(list.id, list.name, list.deadline, list.status,
+        return Result.ok(new DepartureView(list.id, list.name, list.deadline, list.status, list.clubId,
                 views.size(), authorized, views));
     }
 

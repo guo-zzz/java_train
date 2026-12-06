@@ -1570,4 +1570,258 @@
         exportButton.addEventListener("click", () => download(exportButton, stats));
         refreshStats();
     }
+
+    const departure = document.querySelector("[data-departure]");
+    if (departure) {
+        const form = document.querySelector("#departure-form");
+        const formTitle = departure.querySelector("[data-departure-form-title]");
+        const resetButton = departure.querySelector("[data-departure-reset]");
+        const listIdField = form.elements.namedItem("listId");
+        const nameField = form.elements.namedItem("name");
+        const deadlineField = form.elements.namedItem("deadline");
+        const clubField = form.elements.namedItem("clubId");
+        const authorizedField = form.elements.namedItem("authorized");
+        const picker = departure.querySelector("[data-departure-items]");
+        const pickerEmpty = departure.querySelector("[data-departure-items-empty]");
+        const listSection = departure.querySelector("[data-departure-list]");
+        const rows = departure.querySelector("[data-departure-rows]");
+        const table = departure.querySelector("[data-departure-table]");
+        const empty = departure.querySelector("[data-departure-empty]");
+        const total = departure.querySelector("[data-departure-total]");
+        const statusFilter = departure.querySelector("[data-departure-status]");
+        const detail = departure.querySelector("[data-departure-detail]");
+        const detailTitle = departure.querySelector("[data-departure-detail-title]");
+        const detailMeta = departure.querySelector("[data-departure-detail-meta]");
+        const detailItems = departure.querySelector("[data-departure-detail-items]");
+        const closeButton = departure.querySelector("[data-departure-close]");
+        const listStates = { 0: "进行中", 1: "已处理", 2: "已关闭" };
+        const itemStates = { 0: "待处理", 1: "已流转", 2: "转捐待审", 3: "转捐被拒", 4: "不符合条件" };
+        const campusLabels = new Map(Array.from(
+            departure.querySelector("[data-departure-campus-labels]")?.options || [],
+            option => [option.value, option.textContent.trim()]));
+        let available = [];
+        let detailListId = null;
+
+        function stamp(value) {
+            return value ? String(value).replace("T", " ") : "";
+        }
+
+        function deadlineValue(value) {
+            if (!value) return "";
+            const text = String(value).replace(" ", "T");
+            return text.length > 16 ? text.slice(0, 16) : text;
+        }
+
+        function payloadDeadline(value) {
+            if (!value) return "";
+            const text = value.length === 16 ? value + ":00" : value;
+            return text.replace("T", " ");
+        }
+
+        function renderPicker(selected) {
+            const checked = selected || new Set(Array.from(picker.querySelectorAll("input:checked"), box => box.value));
+            picker.replaceChildren(...available.map(item => {
+                const label = node("label", "departure-option");
+                const box = node("input", "form-check-input");
+                box.type = "checkbox";
+                box.name = "itemIds";
+                box.value = String(item.itemId);
+                box.checked = checked.has(String(item.itemId));
+                const text = node("span", "departure-option-text");
+                text.append(node("strong", "", item.title));
+                const price = item.tradeMode === "consign" ? "¥" + item.price : "以物换物";
+                const campus = campusLabels.get(item.campus) || "";
+                text.append(node("small", "departure-option-meta", campus ? price + " · " + campus : price));
+                label.append(box, text);
+                return label;
+            }));
+        }
+
+        async function loadAvailable() {
+            try {
+                const page = await api("/api/item/my?status=1&page=1&pageSize=100");
+                available = page.list;
+                pickerEmpty.hidden = available.length > 0;
+                renderPicker(null);
+            } catch (error) {
+                showError(error);
+            }
+        }
+
+        function listRow(row) {
+            const tr = node("tr");
+            tr.dataset.departureRow = String(row.listId);
+            const nameCell = node("td");
+            const link = node("a", "", row.name || "未命名清单");
+            link.href = "#" + row.listId;
+            link.dataset.departureOpen = String(row.listId);
+            nameCell.append(link);
+            const actions = node("td", "row-actions");
+            const view = node("button", "btn btn-link btn-sm", "详情");
+            view.type = "button";
+            view.dataset.departureOpen = String(row.listId);
+            actions.append(view);
+            if (row.status === 0) {
+                const edit = node("button", "btn btn-link btn-sm", "编辑");
+                edit.type = "button";
+                edit.dataset.departureEdit = String(row.listId);
+                actions.append(edit);
+            }
+            tr.append(nameCell, node("td", "", stamp(row.deadline)), node("td", "", listStates[row.status] || "未知"),
+                node("td", "", String(row.itemCount)), node("td", "", String(row.authorizedCount)), actions);
+            return tr;
+        }
+
+        async function loadList(pageNumber = 1) {
+            const query = new URLSearchParams({ page: String(pageNumber), pageSize: "10" });
+            if (statusFilter.value) query.set("status", statusFilter.value);
+            try {
+                const page = await api("/api/departure/my?" + query);
+                rows.replaceChildren(...page.list.map(listRow));
+                table.hidden = page.list.length === 0;
+                empty.hidden = page.list.length > 0;
+                total.textContent = page.total + " 份";
+                pager(listSection, page, number => "#" + number);
+            } catch (error) {
+                showError(error);
+            }
+        }
+
+        function detailRow(entry) {
+            const tr = node("tr");
+            const cell = node("td");
+            if (entry.item) {
+                const link = node("a", "", entry.item.title);
+                link.href = context + "/pages/items/" + encodeURIComponent(entry.item.itemId);
+                cell.append(link);
+            } else {
+                cell.append(node("span", "", "物品已删除"));
+            }
+            tr.append(cell, node("td", "", itemStates[entry.status] || "未知"),
+                node("td", "", entry.authorized ? "已授权" : "未授权"));
+            return tr;
+        }
+
+        async function openDetail(listId) {
+            try {
+                const view = await api("/api/departure/detail?listId=" + encodeURIComponent(listId));
+                detailListId = view.listId;
+                detail.hidden = false;
+                detailTitle.textContent = view.name || "清单详情";
+                detailMeta.textContent = "截止 " + stamp(view.deadline) + " · " + (listStates[view.status] || "未知")
+                    + " · 共 " + view.itemCount + " 件，其中 " + view.authorizedCount + " 件已授权转捐";
+                detailItems.replaceChildren(...view.items.map(detailRow));
+                closeButton.hidden = view.status !== 0;
+                detail.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            } catch (error) {
+                showError(error);
+            }
+        }
+
+        function resetForm() {
+            form.reset();
+            listIdField.value = "";
+            form.classList.remove("was-validated");
+            formTitle.textContent = "新建清单";
+            resetButton.hidden = true;
+            renderPicker(new Set());
+        }
+
+        async function startEdit(listId) {
+            try {
+                const view = await api("/api/departure/detail?listId=" + encodeURIComponent(listId));
+                if (view.status !== 0) {
+                    toast("只有进行中的清单可以编辑。");
+                    return;
+                }
+                listIdField.value = String(view.listId);
+                nameField.value = view.name || "";
+                deadlineField.value = deadlineValue(view.deadline);
+                clubField.value = view.clubId ? String(view.clubId) : "";
+                authorizedField.checked = view.authorizedCount > 0;
+                const selected = new Set(view.items.filter(entry => entry.item).map(entry => String(entry.item.itemId)));
+                renderPicker(selected);
+                formTitle.textContent = "编辑清单 #" + view.listId;
+                resetButton.hidden = false;
+                form.scrollIntoView({ behavior: "smooth", block: "start" });
+                nameField.focus();
+            } catch (error) {
+                showError(error);
+            }
+        }
+
+        form.addEventListener("submit", event => {
+            event.preventDefault();
+            if (!valid(form)) return;
+            if (authorizedField.checked && !clubField.value) {
+                toast("授权到期自动转捐时，必须先选择接收社团。");
+                clubField.focus();
+                return;
+            }
+            const itemIds = Array.from(form.querySelectorAll('input[name="itemIds"]:checked'), box => Number(box.value));
+            if (itemIds.length === 0) {
+                toast("至少选择一件在售物品。");
+                picker.querySelector("input")?.focus();
+                return;
+            }
+            if (new Date(deadlineField.value).getTime() <= Date.now()) {
+                toast("截止时间必须晚于当前时间。");
+                deadlineField.focus();
+                return;
+            }
+            const body = {
+                name: nameField.value.trim(),
+                deadline: payloadDeadline(deadlineField.value),
+                itemIds,
+                authorized: authorizedField.checked
+            };
+            if (listIdField.value) body.listId = Number(listIdField.value);
+            if (clubField.value) body.clubId = Number(clubField.value);
+            const submit = departure.querySelector("[data-departure-submit]");
+            withButton(submit, async () => {
+                const summary = await api("/api/departure/save", { method: "POST", body, operation: "departure-save" });
+                toast("清单已保存，共 " + summary.itemCount + " 件物品。", "success");
+                resetForm();
+                await loadAvailable();
+                await loadList();
+                await openDetail(summary.listId);
+            });
+        });
+
+        resetButton.addEventListener("click", resetForm);
+
+        listSection.addEventListener("click", event => {
+            const open = event.target.closest("[data-departure-open]");
+            if (open) {
+                event.preventDefault();
+                openDetail(open.dataset.departureOpen);
+                return;
+            }
+            const edit = event.target.closest("[data-departure-edit]");
+            if (edit) {
+                startEdit(edit.dataset.departureEdit);
+                return;
+            }
+            const page = event.target.closest("[data-pager] a[data-page]");
+            if (page) {
+                event.preventDefault();
+                loadList(Number(page.dataset.page));
+            }
+        });
+
+        statusFilter.addEventListener("change", () => loadList(1));
+
+        closeButton.addEventListener("click", () => {
+            if (!detailListId) return;
+            withButton(closeButton, async () => {
+                await api("/api/departure/close", { method: "POST", body: { listId: detailListId }, operation: "departure-close" });
+                toast("清单已关闭，未生成申请的明细不再占用物品。", "success");
+                await loadList();
+                await openDetail(detailListId);
+            });
+        });
+
+        loadAvailable();
+        loadList();
+    }
 })();

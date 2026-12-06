@@ -9,6 +9,8 @@ public record DepartureView(
     String name,
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime deadline,
     Integer status,
+    /** 清单指定的接收社团；编辑表单回填需要，摘要视图不必暴露。 */
+    Integer clubId,
     Integer itemCount,
     Integer authorizedCount,
     List<DepartureItemView> items

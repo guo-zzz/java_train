@@ -307,6 +307,15 @@ public class HomeController {
             model.addAttribute("emptyTitle", "页面不存在");
             return view(model, "module", "未找到");
         }
+        if ("departure".equals(key)) {
+            if (allowed(model, null, "/pages/modules/" + key)) {
+                // 只把仍在接收的社团交给页面，暂停接收的社团选中后保存会被服务端拒绝。
+                model.addAttribute("clubs", pages.receivingClubs());
+                model.addAttribute("campuses", pages.campuses());
+            }
+            model.addAttribute("activePage", key);
+            return view(model, "departure", module.title());
+        }
         if (!module.privatePage() || allowed(model, null, "/pages/modules/" + key)) {
             model.addAttribute("moduleSummary", module.summary());
             model.addAttribute("emptyTitle", module.empty());
