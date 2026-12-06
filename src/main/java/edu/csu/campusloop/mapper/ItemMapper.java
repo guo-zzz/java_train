@@ -32,4 +32,6 @@ public interface ItemMapper {
     long countPending(@Param("categoryId") Integer categoryId);
     java.util.List<Item> findPending(@Param("categoryId") Integer categoryId,
                                      @Param("offset") long offset, @Param("limit") int limit);
+
+    java.util.List<Item> findByIds(@Param("ids") java.util.List<Integer> ids);
 }
