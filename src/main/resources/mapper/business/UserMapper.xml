@@ -116,4 +116,22 @@
     <select id="activeAdmins" resultType="int">
         SELECT id FROM `user` WHERE role = 'admin' AND status = 1 AND is_deleted = 0 ORDER BY id
     </select>
+
+    <sql id="adminFilter">
+        WHERE is_deleted = 0
+        <if test="verifyStatus != null">AND verify_status = #{verifyStatus}</if>
+        <if test="status != null">AND status = #{status}</if>
+        <if test="keyword != null and keyword != ''">
+            AND (`username` LIKE CONCAT('%', #{keyword}, '%')
+            OR `real_name` LIKE CONCAT('%', #{keyword}, '%')
+            OR `student_no` LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+    </sql>
+    <select id="countAdminPage" resultType="int">
+        SELECT COUNT(*) FROM `user` <include refid="adminFilter"/>
+    </select>
+    <select id="findAdminPage" resultMap="row">
+        SELECT <include refid="columns"/> FROM `user` <include refid="adminFilter"/>
+        ORDER BY id DESC LIMIT #{offset}, #{limit}
+    </select>
 </mapper>

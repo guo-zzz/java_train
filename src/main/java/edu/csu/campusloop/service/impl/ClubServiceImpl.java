@@ -11,8 +11,11 @@ import edu.csu.campusloop.dto.ClubSaveDto;
 import edu.csu.campusloop.entity.Club;
 import edu.csu.campusloop.entity.OperLog;
 import edu.csu.campusloop.mapper.ClubMapper;
+import edu.csu.campusloop.query.CatalogListQuery;
 import edu.csu.campusloop.service.ClubService;
+import edu.csu.campusloop.vo.AdminClubView;
 import edu.csu.campusloop.vo.ClubPublicView;
+import java.util.List;
 import java.util.UUID;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
@@ -30,6 +33,20 @@ public class ClubServiceImpl implements ClubService {
         this.clubs = clubs;
         this.logs = logs;
         this.ownership = ownership;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Result<List<AdminClubView>> list(CatalogListQuery query) {
+        ownership.requireAdmin();
+        String keyword = query.getKeyword() == null ? "" : query.getKeyword().strip();
+        Integer status = query.getStatus();
+        BizException.isTrue(keyword.length() <= 32, ResultCode.PARAM_ERROR);
+        BizException.isTrue(status == null || (status >= 0 && status <= 1), ResultCode.PARAM_ERROR);
+        return Result.ok(clubs.findList(keyword, status).stream()
+                .map(row -> new AdminClubView(row.id, row.name, row.campus, row.acceptScope,
+                        row.contactHint, row.status))
+                .toList());
     }
 
     @Override

@@ -31,5 +31,33 @@
                 <c:if test="${not empty item.description}"><h3>物品说明</h3><p class="preserve-lines"><c:out value="${item.description}"/></p></c:if>
             </section>
         </div>
+        <c:choose>
+            <c:when test="${signedIn and role eq 'student' and verified and not item.mine}">
+                <section class="panel padded section-gap" data-report-entry>
+                    <button class="btn btn-outline-secondary btn-sm" type="button" data-report-toggle aria-expanded="false">举报该物品</button>
+                    <form class="mt-3" data-report-entry-form data-target-id="${item.itemId}" hidden novalidate>
+                        <label class="form-label" for="report-reason">举报原因</label>
+                        <textarea class="form-control" id="report-reason" name="reason" rows="3" maxlength="500" required
+                                  placeholder="请写明具体问题，例如描述与实物不符、疑似重复发布、涉嫌违规内容"></textarea>
+                        <div class="invalid-feedback">请填写 1 至 500 字的举报原因。</div>
+                        <p class="form-hint">举报会转给管理员核查；同一物品重复举报不会加快处理，恶意举报会计入信用记录。</p>
+                        <div class="audit-toolbar mt-2">
+                            <button class="btn btn-danger btn-sm" type="submit">提交举报</button>
+                            <button class="btn btn-outline-secondary btn-sm" type="button" data-report-cancel>取消</button>
+                        </div>
+                    </form>
+                </section>
+            </c:when>
+            <c:when test="${signedIn and role eq 'student' and not verified and not item.mine}">
+                <section class="panel padded section-gap">
+                    <p class="form-hint">完成实名认证后才能举报违规物品，认证结果可在个人中心查看。</p>
+                </section>
+            </c:when>
+            <c:when test="${not signedIn}">
+                <section class="panel padded section-gap">
+                    <a class="btn btn-outline-secondary btn-sm" href="${ctx}/pages/login?next=/pages/items/${item.itemId}">登录后举报该物品</a>
+                </section>
+            </c:when>
+        </c:choose>
     </c:otherwise>
 </c:choose>

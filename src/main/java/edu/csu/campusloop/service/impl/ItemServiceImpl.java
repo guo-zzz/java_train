@@ -158,7 +158,8 @@ public class ItemServiceImpl implements ItemService {
         String rejection = item.status == Statuses.Item.REJECTED.code() ? item.auditRemark : null;
         return Result.ok(new ItemDetail(item.id, item.title, item.categoryId, item.courseId, item.specKey,
                 item.conditionLevel, conditionLabel(item.conditionLevel), item.tradeMode, item.price, item.expectItem, item.campus, item.tradePlace,
-                item.description, paths, imageIds, favorited, item.status, owner.publicAlias, creditLevel(owner.creditScore), rejection));
+                item.description, paths, imageIds, favorited, item.status, owner.publicAlias, creditLevel(owner.creditScore), rejection,
+                caller != null && caller.userId().equals(item.ownerId)));
     }
 
     @Override

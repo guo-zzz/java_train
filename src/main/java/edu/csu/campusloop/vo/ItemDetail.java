@@ -9,5 +9,6 @@ public record ItemDetail(Integer itemId, String title, Integer categoryId, Integ
                          String conditionLevel, String conditionLabel, String tradeMode, @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal price,
                          String expectItem, String campus, String tradePlace, String description, List<String> images,
                          List<Integer> imageIds, boolean favorited, Integer status, String publisherAlias, String creditLevel,
-                         @JsonInclude(JsonInclude.Include.NON_NULL) String auditRemark) {
+                         @JsonInclude(JsonInclude.Include.NON_NULL) String auditRemark,
+                         boolean mine) {
 }

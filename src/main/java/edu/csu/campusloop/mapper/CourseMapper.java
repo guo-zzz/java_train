@@ -16,4 +16,7 @@ public interface CourseMapper {
     Course findForUpdate(@Param("id") Integer id);
 
     int update(Course row);
+
+    /** F12 课程维护列表：关键字匹配名称或课程编码，状态可选。 */
+    java.util.List<Course> findList(@Param("keyword") String keyword, @Param("status") Integer status);
 }

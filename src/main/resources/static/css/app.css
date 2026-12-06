@@ -114,7 +114,11 @@ h3 { font-size: 1rem; }
 .app-table { --bs-table-bg: #fff; --bs-table-border-color: var(--line); margin-bottom: 0; min-width: 34rem; }
 .app-table thead { --bs-table-bg: #edf5ef; }
 .app-table td, .app-table th { padding: .8rem .7rem; }
+/* 表头不换行：列名被拆成「操 / 作」这类两行最难读。 */
+.app-table th { white-space: nowrap; }
 .app-table td { overflow-wrap: anywhere; }
+/* 校区等短词不该被拆成两行。 */
+.app-table .cell-nowrap { white-space: nowrap; }
 .notification-content { margin-bottom: 0; white-space: pre-wrap; }
 .publish-layout, .detail-layout, .chat-layout { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr); gap: 1.15rem; align-items: start; }
 .detail-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -165,7 +169,7 @@ h3 { font-size: 1rem; }
 .audit-results li.is-ok { color: var(--green-dark); }
 .audit-results li.is-bad { color: #b3261e; }
 .dict-value { max-width: 20rem; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
-.dict-status { display: inline-block; padding: .12rem .45rem; border-radius: .4rem; background: var(--green-pale); color: var(--green-dark); font-size: .78rem; }
+.dict-status { display: inline-block; padding: .12rem .45rem; border-radius: .4rem; background: var(--green-pale); color: var(--green-dark); font-size: .78rem; white-space: nowrap; }
 .dict-status.is-off { background: #eef0ef; color: var(--muted); }
 .dict-status.is-pending { background: #fdf1dd; color: #8a5a08; }
 .dict-status.is-doing { background: #e4eefc; color: #1d4a8a; }
@@ -176,6 +180,11 @@ h3 { font-size: 1rem; }
 .evidence-list .evidence-head { display: flex; flex-wrap: wrap; gap: .2rem .8rem; color: var(--muted); font-size: .8rem; }
 .evidence-list .evidence-body { margin: .3rem 0 0; overflow-wrap: anywhere; }
 .log-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* 账号列表列数多：给表格下限宽度并禁止逐字换行，窄屏时由 .table-responsive 横向滚动。 */
+.account-table { min-width: 43rem; }
+.account-table td, .account-table th { white-space: nowrap; }
+.account-table .account-contact { white-space: normal; overflow-wrap: anywhere; }
+.account-state .dict-status { margin-right: .2rem; }
 .log-summary { max-width: 26rem; overflow-wrap: anywhere; font-size: .85rem; color: var(--muted); }
 .log-filters > .log-time-field { flex: 1 1 12.5rem; max-width: 19rem; }
 .dict-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem; }

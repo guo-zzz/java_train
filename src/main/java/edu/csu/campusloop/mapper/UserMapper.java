@@ -36,4 +36,12 @@ public interface UserMapper {
     java.util.List<Integer> activeClubUsers(@Param("clubId") Integer clubId);
 
     java.util.List<Integer> activeAdmins();
+
+    /** F12 认证复核与账号启停的列表查询，条件为可选项。 */
+    java.util.List<User> findAdminPage(@Param("verifyStatus") Integer verifyStatus, @Param("status") Integer status,
+                                       @Param("keyword") String keyword, @Param("offset") int offset,
+                                       @Param("limit") int limit);
+
+    int countAdminPage(@Param("verifyStatus") Integer verifyStatus, @Param("status") Integer status,
+                       @Param("keyword") String keyword);
 }

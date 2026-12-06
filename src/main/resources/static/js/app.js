@@ -339,6 +339,108 @@
         });
     });
 
+    const reportEntry = document.querySelector("[data-report-entry]");
+    if (reportEntry) {
+        const reportForm = reportEntry.querySelector("[data-report-entry-form]");
+        const reportToggle = reportEntry.querySelector("[data-report-toggle]");
+        reportToggle.addEventListener("click", () => {
+            reportForm.hidden = !reportForm.hidden;
+            reportToggle.setAttribute("aria-expanded", String(!reportForm.hidden));
+            if (!reportForm.hidden) reportForm.elements.reason.focus();
+        });
+        reportEntry.querySelector("[data-report-cancel]").addEventListener("click", () => {
+            reportForm.reset();
+            reportForm.classList.remove("was-validated");
+            reportForm.hidden = true;
+            reportToggle.setAttribute("aria-expanded", "false");
+        });
+        reportForm.addEventListener("submit", event => {
+            event.preventDefault();
+            if (!valid(reportForm)) return;
+            const targetId = Number(reportForm.dataset.targetId);
+            withButton(reportForm.querySelector('button[type="submit"]'), async () => {
+                await api("/api/report/submit", { method: "POST", operation: "report:item:" + targetId,
+                    body: { targetType: "item", targetId, reason: reportForm.elements.reason.value } });
+                reportForm.reset();
+                reportForm.classList.remove("was-validated");
+                reportForm.hidden = true;
+                reportToggle.setAttribute("aria-expanded", "false");
+                toast("举报已提交，管理员会尽快核查。", "success");
+            });
+        });
+    }
+
+    const accountRoot = document.querySelector("[data-account-root]");
+    if (accountRoot) {
+        const reasonPanel = document.querySelector("[data-account-reason]");
+        const reasonTitle = reasonPanel.querySelector("[data-account-reason-title]");
+        const reasonScope = reasonPanel.querySelector("[data-account-scope]");
+        const remark = reasonPanel.elements.remark;
+        let pendingAccount = null;
+
+        function openReason(mode, userId, label) {
+            pendingAccount = { mode, userId };
+            reasonTitle.textContent = mode === "verifyReject" ? "填写驳回原因"
+                : mode === "disable" ? "填写停用原因" : "填写启用原因";
+            reasonScope.textContent = "对象：" + label + "（ID " + userId + "）";
+            // 启用用一句默认说明，省得管理员每次手打；驳回与停用必须自己写清依据。
+            remark.value = mode === "enable" ? "复核后恢复" : "";
+            reasonPanel.classList.remove("was-validated");
+            reasonPanel.hidden = false;
+            remark.focus();
+        }
+
+        function closeReason() {
+            pendingAccount = null;
+            remark.value = "";
+            reasonPanel.classList.remove("was-validated");
+            reasonPanel.hidden = true;
+        }
+
+        accountRoot.addEventListener("click", event => {
+            const pass = event.target.closest("[data-account-pass]");
+            if (pass) {
+                const userId = Number(pass.dataset.accountPass);
+                withButton(pass, async () => {
+                    await api("/api/admin/user/verify", { method: "POST", body: { userId, pass: true, remark: null } });
+                    toast("认证已通过。", "success");
+                    setTimeout(() => location.reload(), 700);
+                });
+                return;
+            }
+            const reject = event.target.closest("[data-account-verify-reject]");
+            if (reject) {
+                openReason("verifyReject", Number(reject.dataset.accountVerifyReject), reject.dataset.accountLabel);
+                return;
+            }
+            const toggle = event.target.closest("[data-account-status]");
+            if (toggle) {
+                const next = Number(toggle.dataset.accountStatus);
+                openReason(next === 0 ? "disable" : "enable", Number(toggle.dataset.accountUser), toggle.dataset.accountLabel);
+            }
+        });
+
+        reasonPanel.querySelector("[data-account-cancel]").addEventListener("click", closeReason);
+
+        reasonPanel.addEventListener("submit", event => {
+            event.preventDefault();
+            if (!pendingAccount || !valid(reasonPanel)) return;
+            const { mode, userId } = pendingAccount;
+            const text = remark.value.trim();
+            withButton(reasonPanel.querySelector('button[type="submit"]'), async () => {
+                if (mode === "verifyReject") {
+                    await api("/api/admin/user/verify", { method: "POST", body: { userId, pass: false, remark: text } });
+                } else {
+                    await api("/api/admin/user/status", { method: "POST",
+                        body: { userId, status: mode === "disable" ? 0 : 1, reason: text } });
+                }
+                toast(mode === "verifyReject" ? "已驳回认证。" : mode === "disable" ? "账号已停用。" : "账号已启用。", "success");
+                closeReason();
+                setTimeout(() => location.reload(), 700);
+            });
+        });
+    }
+
     const audit = document.querySelector("[data-audit-root]");
     if (audit) {
         const rows = audit.querySelector("[data-audit-rows]");
@@ -814,6 +916,104 @@
                 } catch (error) {
                     showError(error);
                 }
+            });
+        });
+    }
+
+    const courseAdmin = document.querySelector("[data-course-admin]");
+    if (courseAdmin) {
+        const form = document.querySelector("[data-course-form]");
+        let editing = null;
+
+        function openCourseForm(row) {
+            editing = row ? Number(row.dataset.courseRow) : null;
+            form.hidden = false;
+            form.classList.remove("was-validated");
+            form.elements.courseCode.value = row ? row.dataset.code : "";
+            form.elements.name.value = row ? row.dataset.name : "";
+            form.elements.major.value = row ? row.dataset.major || "" : "";
+            form.elements.campus.value = row ? row.dataset.campus : form.elements.campus.options[0].value;
+            form.elements.specHint.value = row ? row.dataset.hint || "" : "";
+            form.querySelector("[data-course-form-title]").textContent = row ? "编辑课程" : "新增课程";
+            form.scrollIntoView({ block: "center" });
+            form.elements.courseCode.focus();
+        }
+
+        courseAdmin.addEventListener("click", event => {
+            const edit = event.target.closest("[data-course-edit]");
+            if (edit) openCourseForm(edit.closest("[data-course-row]"));
+        });
+        courseAdmin.querySelector("[data-course-new]").addEventListener("click", () => openCourseForm(null));
+        form.querySelector("[data-course-cancel]").addEventListener("click", () => {
+            form.hidden = true;
+            form.classList.remove("was-validated");
+        });
+
+        form.addEventListener("submit", event => {
+            event.preventDefault();
+            if (!valid(form)) return;
+            const creating = editing == null;
+            const body = {
+                courseId: editing,
+                courseCode: form.elements.courseCode.value.trim(),
+                name: form.elements.name.value.trim(),
+                major: form.elements.major.value.trim() || null,
+                campus: form.elements.campus.value,
+                specHint: form.elements.specHint.value.trim() || null
+            };
+            withButton(form.querySelector('button[type="submit"]'), async () => {
+                await api("/api/admin/course/save", { method: "POST", body });
+                toast(creating ? "已新增课程。" : "已保存课程修改。", "success");
+                setTimeout(() => location.reload(), 700);
+            });
+        });
+    }
+
+    const clubAdmin = document.querySelector("[data-club-admin]");
+    if (clubAdmin) {
+        const form = document.querySelector("[data-club-form]");
+        let editing = null;
+
+        function openClubForm(row) {
+            editing = row ? Number(row.dataset.clubRow) : null;
+            form.hidden = false;
+            form.classList.remove("was-validated");
+            form.elements.name.value = row ? row.dataset.name : "";
+            form.elements.campus.value = row ? row.dataset.campus : form.elements.campus.options[0].value;
+            form.elements.acceptScope.value = row ? row.dataset.scope : "";
+            form.elements.contactHint.value = row ? row.dataset.hint || "" : "";
+            form.elements.status.value = row ? row.dataset.status : "1";
+            form.querySelector("[data-club-form-title]").textContent = row ? "编辑社团" : "新增社团";
+            form.scrollIntoView({ block: "center" });
+            (row ? form.elements.acceptScope : form.elements.name).focus();
+        }
+
+        clubAdmin.addEventListener("click", event => {
+            const edit = event.target.closest("[data-club-edit]");
+            if (edit) openClubForm(edit.closest("[data-club-row]"));
+        });
+        clubAdmin.querySelector("[data-club-new]").addEventListener("click", () => openClubForm(null));
+        form.querySelector("[data-club-cancel]").addEventListener("click", () => {
+            form.hidden = true;
+            form.classList.remove("was-validated");
+        });
+
+        form.addEventListener("submit", event => {
+            event.preventDefault();
+            if (!valid(form)) return;
+            const creating = editing == null;
+            const body = {
+                clubId: editing,
+                name: form.elements.name.value.trim(),
+                campus: form.elements.campus.value,
+                acceptScope: form.elements.acceptScope.value.trim(),
+                contactHint: form.elements.contactHint.value.trim() || null,
+                status: Number(form.elements.status.value)
+            };
+            withButton(form.querySelector('button[type="submit"]'), async () => {
+                await api("/api/admin/club/save", { method: "POST", body });
+                toast(creating ? "已新增社团。" : "已保存社团修改。", "success");
+                setTimeout(() => location.reload(), 700);
             });
         });
     }

@@ -2,6 +2,9 @@ package edu.csu.campusloop.service.impl;
 
 import edu.csu.campusloop.common.BizException;
 import edu.csu.campusloop.common.OperLogService;
+import edu.csu.campusloop.common.OwnershipGuard;
+import edu.csu.campusloop.common.Page;
+import edu.csu.campusloop.common.PageUtils;
 import edu.csu.campusloop.common.Result;
 import edu.csu.campusloop.common.ResultCode;
 import edu.csu.campusloop.common.Statuses;
@@ -9,8 +12,11 @@ import edu.csu.campusloop.common.UserContext;
 import edu.csu.campusloop.dto.UserStatusDto;
 import edu.csu.campusloop.dto.VerifyAuditDto;
 import edu.csu.campusloop.entity.OperLog;
+import edu.csu.campusloop.entity.User;
 import edu.csu.campusloop.mapper.UserMapper;
+import edu.csu.campusloop.query.AdminUserQuery;
 import edu.csu.campusloop.service.AccountAdminService;
+import edu.csu.campusloop.vo.AdminUserView;
 import edu.csu.campusloop.vo.UserStatusView;
 import edu.csu.campusloop.vo.VerifyStatusView;
 import java.util.UUID;
@@ -24,10 +30,31 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 public class AccountAdminServiceImpl implements AccountAdminService {
     private final UserMapper users;
     private final OperLogService logs;
+    private final OwnershipGuard ownership;
 
-    public AccountAdminServiceImpl(UserMapper users, OperLogService logs) {
+    public AccountAdminServiceImpl(UserMapper users, OperLogService logs, OwnershipGuard ownership) {
         this.users = users;
         this.logs = logs;
+        this.ownership = ownership;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Result<Page<AdminUserView>> list(AdminUserQuery query) {
+        ownership.requireAdmin();
+        Integer verifyStatus = query.getVerifyStatus();
+        Integer status = query.getStatus();
+        // 码值与 Statuses.Verify、Statuses.User 一致，页面传越界值时直接 1001，不落到 SQL。
+        BizException.isTrue(verifyStatus == null || (verifyStatus >= 0 && verifyStatus <= 4),
+                ResultCode.PARAM_ERROR);
+        BizException.isTrue(status == null || (status >= 0 && status <= 1), ResultCode.PARAM_ERROR);
+        String keyword = query.getKeyword() == null ? "" : query.getKeyword().strip();
+        BizException.isTrue(keyword.length() <= 32, ResultCode.PARAM_ERROR);
+        int offset = (int) PageUtils.offset(query);
+        int limit = PageUtils.pageSize(query);
+        return Result.ok(PageUtils.load(users.countAdminPage(verifyStatus, status, keyword), query,
+                () -> users.findAdminPage(verifyStatus, status, keyword, offset, limit).stream()
+                        .map(AccountAdminServiceImpl::view).toList()));
     }
 
     @Override
@@ -88,6 +115,36 @@ public class AccountAdminServiceImpl implements AccountAdminService {
             log.ip = attributes.getRequest().getRemoteAddr();
         }
         logs.critical(log);
+    }
+
+    private static AdminUserView view(User row) {
+        return new AdminUserView(row.id, row.username, row.publicAlias, row.realName, row.studentNo,
+                maskEmail(row.email), maskPhone(row.phone), row.campus, row.creditScore, row.verifyStatus,
+                row.status, row.createdAt);
+    }
+
+    /** 邮箱保留首字符与域名，其余打码；未填写时返回 null。 */
+    private static String maskEmail(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        int at = value.indexOf('@');
+        if (at <= 0) {
+            return "***";
+        }
+        return value.charAt(0) + "***" + value.substring(at);
+    }
+
+    /** 手机号保留前三位与后四位；不足八位时整体打码。 */
+    private static String maskPhone(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String digits = value.strip();
+        if (digits.length() < 8) {
+            return "****";
+        }
+        return digits.substring(0, 3) + "****" + digits.substring(digits.length() - 4);
     }
 
     private static String clamp(String value, int max) {

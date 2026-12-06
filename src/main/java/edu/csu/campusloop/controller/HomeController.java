@@ -9,7 +9,9 @@ import edu.csu.campusloop.common.SessionManager;
 import edu.csu.campusloop.common.Statuses;
 import edu.csu.campusloop.common.UserContext;
 import edu.csu.campusloop.dto.ItemIdDto;
+import edu.csu.campusloop.query.AdminUserQuery;
 import edu.csu.campusloop.query.AuditQuery;
+import edu.csu.campusloop.query.CatalogListQuery;
 import edu.csu.campusloop.query.ItemMyQuery;
 import edu.csu.campusloop.query.ItemSearchQuery;
 import edu.csu.campusloop.query.LogQuery;
@@ -17,6 +19,9 @@ import edu.csu.campusloop.query.NotifyQuery;
 import edu.csu.campusloop.query.ReportListQuery;
 import edu.csu.campusloop.query.TemplateListQuery;
 import edu.csu.campusloop.service.ContentAuditService;
+import edu.csu.campusloop.service.AccountAdminService;
+import edu.csu.campusloop.service.ClubService;
+import edu.csu.campusloop.service.CourseService;
 import edu.csu.campusloop.service.DictService;
 import edu.csu.campusloop.service.ItemService;
 import edu.csu.campusloop.service.NotificationService;
@@ -69,11 +74,15 @@ public class HomeController {
     private final DictService dictionaries;
     private final ReportService reports;
     private final OperLogService logs;
+    private final AccountAdminService accounts;
+    private final CourseService courses;
+    private final ClubService clubs;
 
     public HomeController(SessionManager sessions, ItemService items, NotificationService notifications,
                           UiPageService pages, TemplateService templates, ProfileService profiles,
                           ContentAuditService audits, DictService dictionaries, ReportService reports,
-                          OperLogService logs) {
+                          OperLogService logs, AccountAdminService accounts, CourseService courses,
+                          ClubService clubs) {
         this.sessions = sessions;
         this.items = items;
         this.notifications = notifications;
@@ -84,6 +93,9 @@ public class HomeController {
         this.dictionaries = dictionaries;
         this.reports = reports;
         this.logs = logs;
+        this.accounts = accounts;
+        this.courses = courses;
+        this.clubs = clubs;
     }
 
     @ModelAttribute
@@ -137,7 +149,7 @@ public class HomeController {
     @GetMapping("/pages/login")
     public String login(@RequestParam(defaultValue = "") String next, Model model) {
         model.addAttribute("campuses", pages.campuses());
-        if (next.matches("/pages/(publish|profile|messages|dashboard|ledger|admin/audit|admin/config|admin/report|admin/log|modules/(chat|swap|departure))")) {
+        if (next.matches("/pages/(publish|profile|messages|dashboard|ledger|admin/audit|admin/config|admin/report|admin/log|admin/account|items/[0-9]+|modules/(chat|swap|departure))")) {
             model.addAttribute("afterLogin", next);
         }
         return view(model, "login", "登录");
@@ -225,6 +237,10 @@ public class HomeController {
             var templateQuery = new TemplateListQuery();
             templateQuery.setPageSize(100);
             model.addAttribute("templates", templates.list(templateQuery).data().list());
+            // 课程与社团总量都在百级以内，一次拉全量交给页面自行筛选，省掉翻页往返。
+            model.addAttribute("courseRows", courses.list(new CatalogListQuery()).data());
+            model.addAttribute("clubRows", clubs.list(new CatalogListQuery()).data());
+            model.addAttribute("campuses", pages.campuses());
         }
         return view(model, "admin-config", "基础配置");
     }
@@ -257,6 +273,23 @@ public class HomeController {
             }
         }
         return view(model, "admin-log", "操作日志");
+    }
+
+    @GetMapping("/pages/admin/account")
+    public String adminAccount(@RequestParam(defaultValue = "pending") String scope, AdminUserQuery query,
+                               Model model) {
+        if (allowed(model, Role.ADMIN, "/pages/admin/account")) {
+            // 「待复核」标签强制只看待复核，避免管理员把已通过的账号误当待办；「全部账号」才放开认证状态。
+            String current = "all".equals(scope) ? "all" : "pending";
+            if ("pending".equals(current)) {
+                query.setVerifyStatus(Statuses.Verify.PENDING_REVIEW.code());
+            }
+            model.addAttribute("userScope", current);
+            model.addAttribute("userQuery", query);
+            model.addAttribute("campuses", pages.campuses());
+            model.addAttribute("results", accounts.list(query).data());
+        }
+        return view(model, "admin-account", "账号与认证");
     }
 
     @GetMapping("/pages/ledger")

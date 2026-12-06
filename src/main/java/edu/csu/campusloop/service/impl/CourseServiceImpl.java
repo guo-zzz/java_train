@@ -11,8 +11,10 @@ import edu.csu.campusloop.dto.CourseSaveDto;
 import edu.csu.campusloop.entity.Course;
 import edu.csu.campusloop.entity.OperLog;
 import edu.csu.campusloop.mapper.CourseMapper;
+import edu.csu.campusloop.query.CatalogListQuery;
 import edu.csu.campusloop.service.CourseService;
 import edu.csu.campusloop.vo.CourseView;
+import java.util.List;
 import java.util.UUID;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
@@ -30,6 +32,20 @@ public class CourseServiceImpl implements CourseService {
         this.courses = courses;
         this.logs = logs;
         this.ownership = ownership;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Result<List<CourseView>> list(CatalogListQuery query) {
+        ownership.requireAdmin();
+        String keyword = query.getKeyword() == null ? "" : query.getKeyword().strip();
+        Integer status = query.getStatus();
+        BizException.isTrue(keyword.length() <= 32, ResultCode.PARAM_ERROR);
+        BizException.isTrue(status == null || (status >= 0 && status <= 1), ResultCode.PARAM_ERROR);
+        return Result.ok(courses.findList(keyword, status).stream()
+                .map(row -> new CourseView(row.id, row.courseCode, row.name, row.major, row.campus,
+                        row.specHint, row.status))
+                .toList());
     }
 
     @Override

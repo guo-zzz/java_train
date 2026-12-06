@@ -1,7 +1,7 @@
 <%@ page pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
-<div class="page-heading"><h1>基础配置</h1><p>维护成色标签、校区、常用地点、信用规则、信用等级与发布模板；停用后历史记录仍按原值展示。</p></div>
+<div class="page-heading"><h1>基础配置</h1><p>维护成色标签、校区、常用地点、信用规则、信用等级、发布模板以及课程与社团目录；停用后历史记录仍按原值展示。</p></div>
 <section class="panel padded" data-dict-root data-dict-type="${dictType}">
     <nav class="status-tabs" aria-label="配置类型" data-dict-tabs>
         <a class="btn btn-sm ${dictType eq 'condition' ? 'btn-primary' : 'btn-outline-secondary'}" href="${ctx}/pages/admin/config?type=condition" data-dict-link="condition">成色标签</a>
@@ -125,5 +125,122 @@
     <div class="audit-toolbar mt-3">
         <button class="btn btn-primary btn-sm" type="submit">保存</button>
         <button class="btn btn-outline-secondary btn-sm" type="button" data-template-cancel>取消</button>
+    </div>
+</form>
+<section class="panel padded section-gap" data-course-admin>
+    <div class="results-bar">
+        <h2>课程目录 <small data-course-total aria-live="polite">${fn:length(courseRows)} 项</small></h2>
+        <button class="btn btn-primary btn-sm" type="button" data-course-new>新增课程</button>
+    </div>
+    <p class="form-hint">课程编码全校唯一且不能与已停用的编码重复；本页只改名称、专业、校区与规格提示，课程状态由启用流程控制。</p>
+    <div class="table-responsive" data-course-table ${empty courseRows ? 'hidden' : ''}>
+        <table class="table app-table align-middle">
+            <thead><tr>
+                <th scope="col">课程编码</th><th scope="col">名称</th><th scope="col">专业</th>
+                <th scope="col">校区</th><th scope="col">规格提示</th><th scope="col">状态</th><th scope="col">操作</th>
+            </tr></thead>
+            <tbody data-course-rows><c:forEach var="row" items="${courseRows}">
+                <tr data-course-row="${row.courseId}"
+                    data-code="<c:out value='${row.courseCode}'/>"
+                    data-name="<c:out value='${row.name}'/>"
+                    data-major="<c:out value='${row.major}'/>"
+                    data-campus="<c:out value='${row.campus}'/>"
+                    data-hint="<c:out value='${row.specHint}'/>">
+                    <td><code><c:out value="${row.courseCode}"/></code></td>
+                    <td><c:out value="${row.name}"/></td>
+                    <td><c:out value="${empty row.major ? '—' : row.major}"/></td>
+                    <td class="cell-nowrap"><c:forEach var="option" items="${campuses}"><c:if test="${option.value eq row.campus}"><c:out value="${option.label}"/></c:if></c:forEach></td>
+                    <td class="dict-value"><c:out value="${empty row.specHint ? '—' : row.specHint}"/></td>
+                    <td><span class="dict-status ${row.status eq 1 ? '' : 'is-off'}">${row.status eq 1 ? '启用' : '停用'}</span></td>
+                    <td class="row-actions"><button class="btn btn-link btn-sm" type="button" data-course-edit>编辑</button></td>
+                </tr>
+            </c:forEach></tbody>
+        </table>
+    </div>
+    <div data-course-empty ${empty courseRows ? '' : 'hidden'}>
+        <c:set var="emptyTitle" value="课程目录还没有条目" scope="request"/>
+        <c:set var="emptyHint" value="点击「新增课程」添加第一门课程。" scope="request"/>
+        <jsp:include page="../fragments/empty.jsp"/>
+    </div>
+</section>
+<form class="panel padded section-gap" data-course-form hidden novalidate>
+    <h2 data-course-form-title>新增课程</h2>
+    <p class="form-hint">课程编码为必填且不可与现有编码重复；编辑时编码同样可以修改，冲突会返回 1007。</p>
+    <div class="dict-form-grid">
+        <div><label class="form-label" for="course-code">课程编码</label><input class="form-control" id="course-code" name="courseCode" maxlength="32" required></div>
+        <div><label class="form-label" for="course-name">课程名称</label><input class="form-control" id="course-name" name="name" maxlength="100" required></div>
+        <div><label class="form-label" for="course-major">专业（可留空）</label><input class="form-control" id="course-major" name="major" maxlength="100"></div>
+        <div><label class="form-label" for="course-campus">校区</label>
+            <select class="form-select" id="course-campus" name="campus" required>
+                <c:forEach var="option" items="${campuses}"><option value="<c:out value='${option.value}'/>"><c:out value="${option.label}"/></option></c:forEach>
+            </select>
+        </div>
+    </div>
+    <label class="form-label mt-2" for="course-hint">规格提示（可留空）</label>
+    <input class="form-control" id="course-hint" name="specHint" maxlength="255" placeholder="例如：第 5 版，含习题册">
+    <div class="audit-toolbar mt-3">
+        <button class="btn btn-primary btn-sm" type="submit">保存</button>
+        <button class="btn btn-outline-secondary btn-sm" type="button" data-course-cancel>取消</button>
+    </div>
+</form>
+<section class="panel padded section-gap" data-club-admin>
+    <div class="results-bar">
+        <h2>社团接收范围 <small data-club-total aria-live="polite">${fn:length(clubRows)} 项</small></h2>
+        <button class="btn btn-primary btn-sm" type="button" data-club-new>新增社团</button>
+    </div>
+    <p class="form-hint">同一校区内社团名称唯一；暂停接收后社团无法再接收新的捐赠物品，历史台账仍可查看。</p>
+    <div class="table-responsive" data-club-table ${empty clubRows ? 'hidden' : ''}>
+        <table class="table app-table align-middle">
+            <thead><tr>
+                <th scope="col">社团名称</th><th scope="col">校区</th><th scope="col">接收范围</th>
+                <th scope="col">联系提示</th><th scope="col">状态</th><th scope="col">操作</th>
+            </tr></thead>
+            <tbody data-club-rows><c:forEach var="row" items="${clubRows}">
+                <tr data-club-row="${row.id}"
+                    data-name="<c:out value='${row.name}'/>"
+                    data-campus="<c:out value='${row.campus}'/>"
+                    data-scope="<c:out value='${row.acceptScope}'/>"
+                    data-hint="<c:out value='${row.contactHint}'/>"
+                    data-status="${row.status}">
+                    <td><c:out value="${row.name}"/></td>
+                    <td class="cell-nowrap"><c:forEach var="option" items="${campuses}"><c:if test="${option.value eq row.campus}"><c:out value="${option.label}"/></c:if></c:forEach></td>
+                    <td class="dict-value"><c:out value="${row.acceptScope}"/></td>
+                    <td class="dict-value"><c:out value="${empty row.contactHint ? '—' : row.contactHint}"/></td>
+                    <td><span class="dict-status ${row.status eq 1 ? '' : 'is-off'}">${row.status eq 1 ? '接收中' : '已暂停'}</span></td>
+                    <td class="row-actions"><button class="btn btn-link btn-sm" type="button" data-club-edit>编辑</button></td>
+                </tr>
+            </c:forEach></tbody>
+        </table>
+    </div>
+    <div data-club-empty ${empty clubRows ? '' : 'hidden'}>
+        <c:set var="emptyTitle" value="还没有社团条目" scope="request"/>
+        <c:set var="emptyHint" value="点击「新增社团」登记第一个接收社团。" scope="request"/>
+        <jsp:include page="../fragments/empty.jsp"/>
+    </div>
+</section>
+<form class="panel padded section-gap" data-club-form hidden novalidate>
+    <h2 data-club-form-title>新增社团</h2>
+    <p class="form-hint">社团名称与校区组合唯一；暂停接收不删除历史台账。</p>
+    <div class="dict-form-grid">
+        <div><label class="form-label" for="club-name">社团名称</label><input class="form-control" id="club-name" name="name" maxlength="100" required></div>
+        <div><label class="form-label" for="club-campus">校区</label>
+            <select class="form-select" id="club-campus" name="campus" required>
+                <c:forEach var="option" items="${campuses}"><option value="<c:out value='${option.value}'/>"><c:out value="${option.label}"/></option></c:forEach>
+            </select>
+        </div>
+        <div><label class="form-label" for="club-status">接收状态</label>
+            <select class="form-select" id="club-status" name="status">
+                <option value="1">接收中</option>
+                <option value="0">已暂停</option>
+            </select>
+        </div>
+    </div>
+    <label class="form-label mt-2" for="club-scope">接收范围</label>
+    <textarea class="form-control" id="club-scope" name="acceptScope" rows="2" maxlength="500" required placeholder="例如：教材、文具、小家电"></textarea>
+    <label class="form-label mt-2" for="club-hint">联系提示（可留空）</label>
+    <input class="form-control" id="club-hint" name="contactHint" maxlength="255" placeholder="例如：每周三下午在二食堂门口收件">
+    <div class="audit-toolbar mt-3">
+        <button class="btn btn-primary btn-sm" type="submit">保存</button>
+        <button class="btn btn-outline-secondary btn-sm" type="button" data-club-cancel>取消</button>
     </div>
 </form>
