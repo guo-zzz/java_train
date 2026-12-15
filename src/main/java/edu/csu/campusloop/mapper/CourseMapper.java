@@ -19,4 +19,7 @@ public interface CourseMapper {
 
     /** F12 课程维护列表：关键字匹配名称或课程编码，状态可选。 */
     java.util.List<Course> findList(@Param("keyword") String keyword, @Param("status") Integer status);
+
+    /** 公开列表（API-083）：只出启用课程，可按校区与关键字（名称/编码）过滤。 */
+    java.util.List<Course> listPublic(@Param("campus") String campus, @Param("keyword") String keyword);
 }

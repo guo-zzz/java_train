@@ -19,4 +19,7 @@ public interface ClubMapper {
 
     /** F12 社团维护列表：关键字匹配名称，状态可选。 */
     java.util.List<Club> findList(@Param("keyword") String keyword, @Param("status") Integer status);
+
+    /** 公开列表（API-117）：可按校区与状态过滤，status 为空时返回全部（含暂停）。 */
+    java.util.List<Club> listPublic(@Param("campus") String campus, @Param("status") Integer status);
 }
