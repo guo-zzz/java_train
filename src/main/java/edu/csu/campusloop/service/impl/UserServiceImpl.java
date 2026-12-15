@@ -104,7 +104,8 @@ public class UserServiceImpl implements UserService {
                 }
             });
         }
-        AuditContext.change(userId, null, null, null);
+        // 审计摘要只记录首次上传还是更换，不写入文件路径；失败时 AuditAspect 不会落关键审计。
+        AuditContext.change(userId, null, null, null, previous == null || previous.isBlank() ? "首次上传头像" : "更换头像");
         return profiles.profile();
     }
 

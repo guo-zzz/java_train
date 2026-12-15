@@ -1,6 +1,7 @@
 package edu.csu.campusloop.common;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -125,5 +126,41 @@ class AvatarUploadServiceTest {
         }
         verify(storage, never()).deleteQuietly(anyString());
         assertTrue(TransactionSynchronizationManager.isSynchronizationActive());
+    }
+
+    @Test
+    void firstUploadRecordsDetailWithoutPathInAuditSummary() {
+        String next = "upload/avatar/202612/new.png";
+        when(users.findById(2)).thenReturn(stored(null));
+        when(storage.store(file, FileStorageService.FileKind.AVATAR))
+                .thenReturn(new FileStorageService.StoredFile(next, 3, "image/png"));
+        when(users.updateAvatar(2, next)).thenReturn(1);
+        when(profiles.profile()).thenReturn(Result.ok(
+                new ProfileView(2, "demo_student", "演示学生", "student", "main", 100, 3, next, null)));
+        TransactionSynchronizationManager.initSynchronization();
+
+        assertEquals(0, service.uploadAvatar(file).code());
+
+        assertEquals("before=null, after=null, reason=0, detail=首次上传头像",
+                AuditContext.take().summary());
+    }
+
+    @Test
+    void replacementRecordsDetailWithoutPathInAuditSummary() {
+        String next = "upload/avatar/202612/new.png";
+        String previous = "upload/avatar/202611/old.png";
+        when(users.findById(2)).thenReturn(stored(previous));
+        when(storage.store(file, FileStorageService.FileKind.AVATAR))
+                .thenReturn(new FileStorageService.StoredFile(next, 3, "image/png"));
+        when(users.updateAvatar(2, next)).thenReturn(1);
+        when(profiles.profile()).thenReturn(Result.ok(
+                new ProfileView(2, "demo_student", "演示学生", "student", "main", 100, 3, next, null)));
+        TransactionSynchronizationManager.initSynchronization();
+
+        assertEquals(0, service.uploadAvatar(file).code());
+
+        String summary = AuditContext.take().summary();
+        assertEquals("before=null, after=null, reason=0, detail=更换头像", summary);
+        assertFalse(summary.contains("upload/avatar/"));
     }
 }
