@@ -77,6 +77,8 @@ Get-Content -Raw -Encoding UTF8 'D:/部署配置/account-seeds.sql',src/main/res
 
 离校转捐复核社团当前的接收范围。由社团确认范围后，在外置配置的 `campus-loop.jobs.departure-scopes.<clubId>` 录入 `scope-sha256`（当前 `club.accept_scope` 文本的 UTF-8 SHA-256）和 `category-ids`（允许的分类 ID，允许根分类时包含其有效子分类）。当前范围与配置不一致或缺少配置时，仍符合其他条件的已授权物品会标为不符合自动转捐条件并提醒捐赠人。
 
+离校清单支持逐件指定接收社团，`departure_item.club_id` 为空时回退到清单的 `club_id`。V001/V002 存量库需先执行 V003 迁移。快捐申请、审核、收货和撤销按契约携带 `Idempotency-Key`；审核通过只推进到待收货，实际收货入库后才分配凭证号并进入异步出证。
+
 普通请求幂等记录保存 24 小时。核销首次成功快照使用内部 `API-034:verified` 标识，按订单号和参与者复用，保留至订单归档。
 
 ### 上传与文件下载

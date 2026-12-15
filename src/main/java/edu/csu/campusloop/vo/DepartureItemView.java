@@ -4,6 +4,8 @@ public record DepartureItemView(
     Integer id,
     ItemSummary item,
     Boolean authorized,
-    Integer status
+    Integer status,
+    Integer clubId,
+    String clubName
 ) {
 }

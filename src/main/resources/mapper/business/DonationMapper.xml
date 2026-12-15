@@ -34,6 +34,10 @@
         SELECT <include refid="columns"/> FROM `donation`
         WHERE id = #{id} AND is_deleted = 0
     </select>
+    <select id="findForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM `donation`
+        WHERE id = #{id} AND is_deleted = 0 FOR UPDATE
+    </select>
     <insert id="insert" parameterType="edu.csu.campusloop.entity.Donation" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO `donation` SET
         <trim suffixOverrides=",">
@@ -55,6 +59,66 @@
             `certificate_path` = #{certificatePath},
         </trim>
     </insert>
+
+    <update id="approve">
+        UPDATE `donation` SET status = 1, reviewer_id = #{reviewerId}, audit_remark = #{remark}
+        WHERE id = #{id} AND status = 0 AND is_deleted = 0
+    </update>
+    <update id="reject">
+        UPDATE `donation` SET status = 3, active_item_id = NULL, reviewer_id = #{reviewerId},
+            audit_remark = #{remark}
+        WHERE id = #{id} AND status = 0 AND is_deleted = 0
+    </update>
+    <update id="cancel">
+        UPDATE `donation` SET status = 4, active_item_id = NULL,
+            audit_remark = COALESCE(#{reason}, audit_remark)
+        WHERE id = #{id} AND status IN (0, 1) AND is_deleted = 0
+    </update>
+    <update id="receive">
+        UPDATE `donation` SET status = 2, received_by = #{receivedBy}, received_at = #{receivedAt},
+            warehouse_ref = #{warehouseRef}, certificate_no = #{certificateNo},
+            certificate_token_hash = #{certificateHash}, certificate_status = 1,
+            audit_remark = COALESCE(#{remark}, audit_remark)
+        WHERE id = #{id} AND status = 1 AND is_deleted = 0
+    </update>
+
+    <resultMap id="summary" type="edu.csu.campusloop.vo.DonationSummary" autoMapping="false">
+        <constructor>
+            <idArg column="donation_id" javaType="java.lang.Integer"/>
+            <arg column="item_id" javaType="java.lang.Integer"/>
+            <arg column="item_title" javaType="java.lang.String"/>
+            <arg column="club_id" javaType="java.lang.Integer"/>
+            <arg column="club_name" javaType="java.lang.String"/>
+            <arg column="status" javaType="java.lang.Integer"/>
+            <arg column="certificate_status" javaType="java.lang.Integer"/>
+            <arg column="received_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+    <sql id="summaryColumns">
+        d.`id` AS donation_id, d.`item_id`, i.`title` AS item_title, d.`club_id`, c.`name` AS club_name,
+        d.`status`, d.`certificate_status`, d.`received_at`
+    </sql>
+    <sql id="summaryFrom">
+        FROM `donation` d JOIN `item` i ON i.`id` = d.`item_id` JOIN `club` c ON c.`id` = d.`club_id`
+        WHERE d.`is_deleted` = 0
+    </sql>
+    <select id="countList" resultType="long">
+        SELECT COUNT(*) <include refid="summaryFrom"/>
+        <if test="donorId != null">AND d.`donor_id` = #{donorId}</if>
+        <if test="clubId != null">AND d.`club_id` = #{clubId}</if>
+        <if test="status != null">AND d.`status` = #{status}</if>
+    </select>
+    <select id="findList" resultMap="summary">
+        SELECT <include refid="summaryColumns"/> <include refid="summaryFrom"/>
+        <if test="donorId != null">AND d.`donor_id` = #{donorId}</if>
+        <if test="clubId != null">AND d.`club_id` = #{clubId}</if>
+        <if test="status != null">AND d.`status` = #{status}</if>
+        ORDER BY d.`created_at` DESC, d.`id` DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="findSummary" resultMap="summary">
+        SELECT <include refid="summaryColumns"/> <include refid="summaryFrom"/>
+        AND d.`id` = #{id}
+    </select>
 
 
     <select id="findReceivedByCertificateNo" resultMap="row">

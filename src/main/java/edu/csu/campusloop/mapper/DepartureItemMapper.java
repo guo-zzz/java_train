@@ -18,7 +18,9 @@ public interface DepartureItemMapper {
     DepartureItem findActiveByItem(@Param("itemId") Integer itemId);
     int softDelete(@Param("listId") Integer listId, @Param("itemId") Integer itemId);
     int revive(DepartureItem row);
-    int updateAuthorized(@Param("listId") Integer listId, @Param("itemIds") java.util.List<Integer> itemIds,
-                         @Param("authorized") int authorized);
+    int updateAuthorization(@Param("id") Integer id, @Param("authorized") int authorized,
+                            @Param("clubId") Integer clubId);
+    /** 快捐申请终结时推进离校明细并释放有效清单占用。 */
+    int resolveDonation(@Param("id") Integer id, @Param("status") int status);
     int releaseUnlinked(@Param("listId") Integer listId);
 }

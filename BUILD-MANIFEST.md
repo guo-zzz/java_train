@@ -54,6 +54,7 @@ POI 6.0.0 的上游 POM 声明 Commons Codec 1.23.0 和 Log4j API 2.26.1。项�
 | --- | --- | --- |
 | `V001` | `src/main/resources/sql/schema.sql` | 建立 `campus_loop`、34 张业务表的 419 个字段及约束，并创建独立迁移表 `schema_version` |
 | `V002` | `src/main/resources/sql/data.sql` | 事务内初始化基础字典、分类、课程、社团和发布模板，按部署配置创建缺失账号 |
+| `V003` | `src/main/resources/sql/migration/V003__departure_item_club.sql` | 为 `departure_item` 增加逐件接收社团 `club_id` 并回填已授权明细；提供同名 `.rollback.sql` |
 
 按版本顺序执行。迁移记录分别在建表全部完成和初始化事务成功时写入。`schema_version` 单独核对。
 

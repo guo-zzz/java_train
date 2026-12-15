@@ -123,7 +123,9 @@ public class ScheduledBusinessService {
             return;
         }
 
-        var club = list.clubId == null ? null : clubs.findForUpdate(list.clubId);
+        // 逐件授权优先使用明细上的接收社团；历史明细没有该列时回退到清单级社团。
+        Integer clubId = detail.clubId != null ? detail.clubId : list.clubId;
+        var club = clubId == null ? null : clubs.findForUpdate(clubId);
         var item = items.findForUpdate(detail.itemId);
         boolean available = item != null && list.userId.equals(item.ownerId) && item.status == Statuses.Item.LIVE.code()
                 && item.lockType == null && item.id.equals(detail.activeItemId);

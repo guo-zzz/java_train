@@ -7,6 +7,7 @@
         <result column="list_id" property="listId"/>
         <result column="item_id" property="itemId"/>
         <result column="authorized" property="authorized"/>
+        <result column="club_id" property="clubId"/>
         <result column="active_item_id" property="activeItemId"/>
         <result column="status" property="status"/>
         <result column="created_at" property="createdAt"/>
@@ -14,7 +15,7 @@
         <result column="is_deleted" property="isDeleted"/>
     </resultMap>
     <sql id="columns">
-        `id`, `list_id`, `item_id`, `authorized`, `active_item_id`, `status`,
+        `id`, `list_id`, `item_id`, `authorized`, `club_id`, `active_item_id`, `status`,
         `created_at`, `updated_at`, `is_deleted`
     </sql>
     <select id="findById" resultMap="row">
@@ -27,6 +28,7 @@
             `list_id` = #{listId},
             `item_id` = #{itemId},
             <if test="authorized != null">`authorized` = #{authorized},</if>
+            <if test="clubId != null">`club_id` = #{clubId},</if>
             `active_item_id` = #{activeItemId},
             <if test="status != null">`status` = #{status},</if>
         </trim>
@@ -62,14 +64,16 @@
     </update>
     <update id="revive">
         UPDATE departure_item SET is_deleted = 0, active_item_id = #{activeItemId},
-            authorized = #{authorized}, status = 0
+            authorized = #{authorized}, club_id = #{clubId}, status = 0
         WHERE list_id = #{listId} AND item_id = #{itemId} AND is_deleted = 1
     </update>
-    <update id="updateAuthorized">
-        UPDATE departure_item SET authorized = #{authorized}
-        WHERE list_id = #{listId} AND is_deleted = 0 AND status = 0
-          AND item_id IN
-        <foreach collection="itemIds" item="it" open="(" separator="," close=")">#{it}</foreach>
+    <update id="updateAuthorization">
+        UPDATE departure_item SET authorized = #{authorized}, club_id = #{clubId}
+        WHERE id = #{id} AND is_deleted = 0 AND status = 0
+    </update>
+    <update id="resolveDonation">
+        UPDATE departure_item SET status = #{status}, active_item_id = NULL
+        WHERE id = #{id} AND status = 2 AND is_deleted = 0
     </update>
     <!-- 关闭清单只释放「没生成过快捐申请」的明细；已转待审/被拒收的明细要保持占用，等申请自身终结。 -->
     <update id="releaseUnlinked">

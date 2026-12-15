@@ -3,6 +3,7 @@ package edu.csu.campusloop.service.impl;
 import edu.csu.campusloop.common.AuditContext;
 import edu.csu.campusloop.common.AuditLog;
 import edu.csu.campusloop.common.BizException;
+import edu.csu.campusloop.common.Idempotent;
 import edu.csu.campusloop.common.OwnershipGuard;
 import edu.csu.campusloop.common.Page;
 import edu.csu.campusloop.common.PageUtils;
@@ -29,9 +30,12 @@ import edu.csu.campusloop.vo.DepartureSummary;
 import edu.csu.campusloop.vo.DepartureView;
 import edu.csu.campusloop.vo.ItemSummary;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,6 +48,16 @@ public class DepartureServiceImpl implements DepartureService {
     private static final Logger LOG = LoggerFactory.getLogger(DepartureServiceImpl.class);
     private static final int AUTHORIZED = 1;
     private static final int NOT_AUTHORIZED = 0;
+
+    /**
+     * 一次保存中的物品授权项。clubId 是生效的接收社团（缺省时取请求顶层默认值），
+     * explicitClubId 是逐件显式提交的社团；未授权的明细只在显式提交时保存社团。
+     */
+    private record Selection(Integer itemId, boolean authorized, Integer clubId, Integer explicitClubId) {
+        Integer storedClubId() {
+            return authorized ? clubId : explicitClubId;
+        }
+    }
 
     private final DepartureListMapper lists;
     private final DepartureItemMapper details;
@@ -64,20 +78,15 @@ public class DepartureServiceImpl implements DepartureService {
 
     /** API-101：创建或编辑清单，并逐件授权到期转捐。 */
     @Override
+    @Idempotent(api = "API-101")
+    @AuditLog(operation = "departure.save", bizType = "departure")
     @Transactional(rollbackFor = Exception.class)
     public Result<DepartureSummary> save(DepartureSaveDto input) {
         var user = ownership.requireVerifiedStudent();
         // 截止时间是「到期复查」的触发点，过期的清单建出来就会立即被任务处理，没有意义。
         BizException.isTrue(TimeUtil.inFuture(input.deadline()), ResultCode.PARAM_ERROR);
-        boolean authorized = Boolean.TRUE.equals(input.authorized());
-        // 表注释写明「授权时必填」：授权转捐必须同时指定接收社团。
-        BizException.isTrue(!authorized || input.clubId() != null, ResultCode.PARAM_ERROR);
-        if (input.clubId() != null) {
-            var club = clubs.findById(input.clubId());
-            BizException.isTrue(club != null, ResultCode.NOT_FOUND);
-            BizException.isTrue(club.status == Statuses.Club.RECEIVING.code(), ResultCode.CLUB_UNAVAILABLE);
-        }
-        List<Integer> itemIds = input.itemIds().stream().distinct().toList();
+        List<Selection> selections = selections(input);
+        validateClubs(input.clubId(), selections);
         var row = new DepartureList();
         row.userId = user.userId();
         row.name = input.name().strip();
@@ -86,9 +95,10 @@ public class DepartureServiceImpl implements DepartureService {
         if (input.listId() == null) {
             row.status = Statuses.Departure.OPEN.code();
             BizException.isTrue(lists.insert(row) == 1, ResultCode.SYSTEM_ERROR);
-            for (Integer itemId : itemIds) {
-                attach(row.id, itemId, authorized, user.userId());
+            for (Selection selection : selections) {
+                attach(row.id, selection, user.userId());
             }
+            AuditContext.change(row.id, null, Statuses.Departure.OPEN.code(), null);
             return Result.ok(lists.findSummary(row.id));
         }
         var current = lists.findForUpdate(input.listId());
@@ -98,7 +108,8 @@ public class DepartureServiceImpl implements DepartureService {
         BizException.isTrue(current.status == Statuses.Departure.OPEN.code(), ResultCode.INVALID_STATE);
         row.id = current.id;
         BizException.isTrue(lists.updateBasic(row) == 1, ResultCode.INVALID_STATE);
-        sync(row.id, itemIds, authorized, user.userId());
+        sync(row.id, selections, user.userId());
+        AuditContext.change(current.id, current.status, current.status, null);
         return Result.ok(lists.findSummary(row.id));
     }
 
@@ -114,7 +125,7 @@ public class DepartureServiceImpl implements DepartureService {
                 () -> lists.findMine(user.userId(), status, PageUtils.offset(query), PageUtils.pageSize(query))));
     }
 
-    /** API-103：清单详情，含逐件明细。 */
+    /** API-103：清单详情，含逐件明细与逐件接收社团。 */
     @Override
     @Transactional(readOnly = true)
     public Result<DepartureView> detail(DepartureIdDto input) {
@@ -129,9 +140,13 @@ public class DepartureServiceImpl implements DepartureService {
                 .collect(Collectors.toMap(item -> item.id, item -> item));
         Map<Integer, String> covers = itemIds.isEmpty() ? Map.of() : images.findCovers(itemIds).stream()
                 .collect(Collectors.toMap(image -> image.itemId, image -> image.filePath));
-        var views = rows.stream().map(row -> new DepartureItemView(row.id,
-                summaryOf(found.get(row.itemId), covers.get(row.itemId)),
-                row.authorized != null && row.authorized == AUTHORIZED, row.status)).toList();
+        Map<Integer, String> clubNames = new HashMap<>();
+        var views = rows.stream().map(row -> {
+            Integer clubId = row.clubId != null ? row.clubId : list.clubId;
+            String clubName = clubId == null ? null : clubNames.computeIfAbsent(clubId, clubs::historicalName);
+            return new DepartureItemView(row.id, summaryOf(found.get(row.itemId), covers.get(row.itemId)),
+                    row.authorized != null && row.authorized == AUTHORIZED, row.status, clubId, clubName);
+        }).toList();
         int authorized = (int) views.stream().filter(DepartureItemView::authorized).count();
         return Result.ok(new DepartureView(list.id, list.name, list.deadline, list.status, list.clubId,
                 views.size(), authorized, views));
@@ -139,8 +154,9 @@ public class DepartureServiceImpl implements DepartureService {
 
     /** API-104：关闭清单，停止后续自动转捐并释放未生成申请的明细。 */
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @Idempotent(api = "API-104")
     @AuditLog(operation = "departure.close", bizType = "departure")
+    @Transactional(rollbackFor = Exception.class)
     public Result<DepartureSummary> close(DepartureCloseDto input) {
         var user = UserContext.require();
         var list = lists.findForUpdate(input.listId());
@@ -160,13 +176,57 @@ public class DepartureServiceImpl implements DepartureService {
         return Result.ok(lists.findSummary(list.id));
     }
 
-    private void attach(Integer listId, Integer itemId, boolean authorized, Integer ownerId) {
-        checkAttachable(itemId, ownerId);
+    /** 合并旧版 itemIds[] 与逐件 items[]：逐件项覆盖同一物品的默认值。 */
+    private static List<Selection> selections(DepartureSaveDto input) {
+        boolean defaultAuthorized = Boolean.TRUE.equals(input.authorized());
+        var byItem = new LinkedHashMap<Integer, Selection>();
+        if (input.itemIds() != null) {
+            for (Integer itemId : input.itemIds()) {
+                byItem.putIfAbsent(itemId, new Selection(itemId, defaultAuthorized, input.clubId(), null));
+            }
+        }
+        if (input.items() != null) {
+            for (var item : input.items()) {
+                boolean authorized = item.authorized() == null ? defaultAuthorized : item.authorized();
+                Integer clubId = item.clubId() != null ? item.clubId() : input.clubId();
+                byItem.put(item.itemId(), new Selection(item.itemId(), authorized, clubId, item.clubId()));
+            }
+        }
+        return List.copyOf(byItem.values());
+    }
+
+    private void validateClubs(Integer listClubId, List<Selection> selections) {
+        Set<Integer> checked = new LinkedHashSet<>();
+        if (listClubId != null) {
+            validateClub(listClubId);
+            checked.add(listClubId);
+        }
+        for (Selection selection : selections) {
+            if (selection.authorized()) {
+                BizException.isTrue(selection.clubId() != null, ResultCode.PARAM_ERROR);
+            }
+            for (Integer clubId : new Integer[]{selection.clubId(), selection.explicitClubId()}) {
+                if (clubId != null && checked.add(clubId)) {
+                    validateClub(clubId);
+                }
+            }
+        }
+    }
+
+    private void validateClub(Integer clubId) {
+        var club = clubs.findById(clubId);
+        BizException.isTrue(club != null, ResultCode.NOT_FOUND);
+        BizException.isTrue(club.status == Statuses.Club.RECEIVING.code(), ResultCode.CLUB_UNAVAILABLE);
+    }
+
+    private void attach(Integer listId, Selection selection, Integer ownerId) {
+        checkAttachable(selection.itemId(), ownerId);
         var row = new DepartureItem();
         row.listId = listId;
-        row.itemId = itemId;
-        row.authorized = authorized ? AUTHORIZED : NOT_AUTHORIZED;
-        row.activeItemId = itemId;
+        row.itemId = selection.itemId();
+        row.authorized = selection.authorized() ? AUTHORIZED : NOT_AUTHORIZED;
+        row.clubId = selection.storedClubId();
+        row.activeItemId = selection.itemId();
         row.status = Statuses.DepartureItem.PENDING.code();
         try {
             BizException.isTrue(details.insert(row) == 1, ResultCode.SYSTEM_ERROR);
@@ -186,13 +246,13 @@ public class DepartureServiceImpl implements DepartureService {
         BizException.isTrue(details.findActiveByItem(itemId) == null, ResultCode.INVALID_STATE);
     }
 
-    private void sync(Integer listId, List<Integer> itemIds, boolean authorized, Integer ownerId) {
+    private void sync(Integer listId, List<Selection> selections, Integer ownerId) {
         var existing = details.findByListId(listId);
         Map<Integer, DepartureItem> byItem = new HashMap<>();
         for (var detail : existing) {
             byItem.putIfAbsent(detail.itemId, detail);
         }
-        var wanted = new LinkedHashSet<>(itemIds);
+        var wanted = new LinkedHashSet<>(selections.stream().map(Selection::itemId).toList());
         for (var detail : existing) {
             boolean alive = detail.isDeleted == null || detail.isDeleted == 0;
             if (!alive) {
@@ -206,24 +266,36 @@ public class DepartureServiceImpl implements DepartureService {
                     ResultCode.INVALID_STATE);
             BizException.isTrue(details.softDelete(listId, detail.itemId) == 1, ResultCode.INVALID_STATE);
         }
-        for (Integer itemId : itemIds) {
-            var detail = byItem.get(itemId);
+        for (Selection selection : selections) {
+            var detail = byItem.get(selection.itemId());
             if (detail == null) {
-                attach(listId, itemId, authorized, ownerId);
+                attach(listId, selection, ownerId);
                 continue;
             }
             if (detail.isDeleted != null && detail.isDeleted == 1) {
                 // uk_list_item 不做逻辑删除豁免，重新加入只能复活原行。
-                checkAttachable(itemId, ownerId);
+                checkAttachable(selection.itemId(), ownerId);
                 var reviving = new DepartureItem();
                 reviving.listId = listId;
-                reviving.itemId = itemId;
-                reviving.authorized = authorized ? AUTHORIZED : NOT_AUTHORIZED;
-                reviving.activeItemId = itemId;
+                reviving.itemId = selection.itemId();
+                reviving.authorized = selection.authorized() ? AUTHORIZED : NOT_AUTHORIZED;
+                reviving.clubId = selection.storedClubId();
+                reviving.activeItemId = selection.itemId();
                 BizException.isTrue(details.revive(reviving) == 1, ResultCode.INVALID_STATE);
+                continue;
+            }
+            // 已进入捐赠/流转的明细不能再改授权：它们已经离开「到期复查」阶段。
+            if (detail.status == null || detail.status != Statuses.DepartureItem.PENDING.code()) {
+                continue;
+            }
+            int authorized = selection.authorized() ? AUTHORIZED : NOT_AUTHORIZED;
+            Integer clubId = selection.storedClubId();
+            if (detail.authorized == null || detail.authorized != authorized ||
+                    !Objects.equals(detail.clubId, clubId)) {
+                BizException.isTrue(details.updateAuthorization(detail.id, authorized, clubId) == 1,
+                        ResultCode.INVALID_STATE);
             }
         }
-        details.updateAuthorized(listId, itemIds, authorized ? AUTHORIZED : NOT_AUTHORIZED);
     }
 
     private ItemSummary summaryOf(Item item, String cover) {

@@ -307,6 +307,7 @@ CREATE TABLE IF NOT EXISTS `departure_item` (
   `list_id`        INT      NOT NULL COMMENT '清单',
   `item_id`        INT      NOT NULL COMMENT '本人名下物品',
   `authorized`     TINYINT  NOT NULL DEFAULT 0 COMMENT '0未授权、1授权到期转待审',
+  `club_id`        INT      DEFAULT NULL COMMENT '该明细授权的接收社团；为空时回退清单 club_id',
   `active_item_id` INT      DEFAULT NULL COMMENT '有效清单内为item_id，关闭后为空',
   `status`         TINYINT  NOT NULL DEFAULT 0 COMMENT '0待处理1已流转2已转待审3拒收待本人处理4不符合转捐条件',
   `created_at`     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -315,8 +316,10 @@ CREATE TABLE IF NOT EXISTS `departure_item` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_list_item` (`list_id`,`item_id`),
   UNIQUE KEY `uk_departure_active` (`active_item_id`),
+  KEY `idx_ditem_club` (`club_id`),
   CONSTRAINT `fk_ditem_list` FOREIGN KEY (`list_id`) REFERENCES `departure_list` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT `fk_ditem_item` FOREIGN KEY (`item_id`) REFERENCES `item` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT `fk_ditem_club` FOREIGN KEY (`club_id`) REFERENCES `club` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT `ck_departure_item_authorized` CHECK (`authorized` IN (0, 1)),
   CONSTRAINT `ck_departure_item_status` CHECK (`status` BETWEEN 0 AND 4),
   CONSTRAINT `ck_departure_item_is_deleted` CHECK (`is_deleted` IN (0, 1)),
@@ -834,4 +837,7 @@ CREATE TABLE IF NOT EXISTS `schema_version` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='已执行的数据库迁移';
 
 INSERT INTO `schema_version` (`version`, `script_name`) VALUES ('V001', 'schema.sql')
+ON DUPLICATE KEY UPDATE `version` = `schema_version`.`version`;
+
+INSERT INTO `schema_version` (`version`, `script_name`) VALUES ('V003', 'schema.sql')
 ON DUPLICATE KEY UPDATE `version` = `schema_version`.`version`;
