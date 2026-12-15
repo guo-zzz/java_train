@@ -11,11 +11,14 @@ import edu.csu.campusloop.vo.CreditLogView;
 import edu.csu.campusloop.vo.ProfileView;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * F01 剩余接口与 F13 个人中心共用同一前缀 /api/user。
@@ -51,5 +54,11 @@ public class UserController {
     @PostMapping("/profile/update")
     public Result<ProfileView> updateProfile(@Valid @RequestBody ProfileUpdateDto input) {
         return users.updateProfile(input);
+    }
+
+    /** 上传本人头像（JPG/PNG/WebP，单张 ≤2 MB），成功后返回最新资料。 */
+    @PostMapping(value = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Result<ProfileView> avatar(@RequestParam("file") MultipartFile file) {
+        return users.uploadAvatar(file);
     }
 }

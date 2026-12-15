@@ -244,3 +244,20 @@
         <button class="btn btn-outline-secondary btn-sm" type="button" data-club-cancel>取消</button>
     </div>
 </form>
+<section class="panel padded section-gap" data-market-root>
+    <div class="results-bar">
+        <h2>市场价异常成交排除</h2>
+    </div>
+    <p class="form-hint">仅已完成寄售的成交单可提交核查排除（API-120）；排除只影响市场价参考统计，不改真实成交金额与完成状态。执行逻辑与统计服务由成员 4 接入，本表单先按契约完成参数校验与提交入口。</p>
+    <form id="market-exclude-form" class="mt-2" data-market-form novalidate>
+        <div class="dict-form-grid">
+            <div>
+                <label class="form-label" for="market-order-id">成交单号</label>
+                <input class="form-control" id="market-order-id" name="orderId" type="number" min="1" step="1" required>
+            </div>
+        </div>
+        <label class="form-label mt-2" for="market-reason">排除依据（必填）</label>
+        <textarea class="form-control" id="market-reason" name="reason" rows="2" maxlength="255" required placeholder="例如：核查确认该笔成交价格明显偏离同规格正常成交"></textarea>
+        <button class="btn btn-primary btn-sm mt-3" type="submit">提交排除</button>
+    </form>
+</section>

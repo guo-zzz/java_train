@@ -301,6 +301,30 @@
         });
     });
 
+    const avatarForm = document.querySelector("#avatar-form");
+    avatarForm?.addEventListener("submit", event => {
+        event.preventDefault();
+        if (!valid(avatarForm)) return;
+        const file = avatarForm.elements.file.files[0];
+        if (!file || !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 2 * 1024 * 1024) {
+            toast("头像仅支持不超过 2 MB 的 JPG、PNG 或 WebP 图片。");
+            avatarForm.elements.file.focus();
+            return;
+        }
+        withButton(avatarForm.querySelector('button[type="submit"]'), async () => {
+            const body = new FormData();
+            body.append("file", file);
+            const saved = await api("/api/user/avatar", { method: "POST", body });
+            const picture = document.querySelector("[data-profile-avatar]");
+            const empty = document.querySelector("[data-profile-avatar-empty]");
+            picture.src = context + "/pages/media/avatars/" + encodeURIComponent(saved.userId) + "?v=" + Date.now();
+            picture.hidden = false;
+            if (empty) empty.hidden = true;
+            avatarForm.reset();
+            toast("头像已更新。", "success");
+        });
+    });
+
     const passwordForm = document.querySelector("#password-form");
     passwordForm?.addEventListener("submit", event => {
         event.preventDefault();
@@ -627,6 +651,146 @@
 
         reasonPanel.querySelector("[data-audit-cancel]").addEventListener("click", closeReason);
         syncSelection();
+    }
+
+    const demandAudit = document.querySelector("[data-demand-audit-root]");
+    if (demandAudit) {
+        const tbody = demandAudit.querySelector("[data-demand-rows]");
+        const table = demandAudit.querySelector("[data-demand-table]");
+        const status = demandAudit.querySelector("[data-demand-status]");
+        const total = demandAudit.querySelector("[data-demand-total]");
+        const reasonPanel = demandAudit.querySelector("[data-demand-reason]");
+        const reasonField = demandAudit.querySelector("#demand-remark");
+        let pendingReject = null;
+
+        function demandBudget(row) {
+            if (row.budgetMin == null && row.budgetMax == null) return "—";
+            return (row.budgetMin == null ? "不限" : row.budgetMin) + "–" + (row.budgetMax == null ? "不限" : row.budgetMax);
+        }
+
+        function demandRow(row) {
+            const tr = node("tr");
+            tr.dataset.demandRow = row.demandId;
+            tr.append(node("td", "", row.title || "#" + row.demandId),
+                node("td", "", row.requesterAlias || "未知"),
+                node("td", "", row.demandType === 0 ? "课程求物" : "自定义需求"),
+                node("td", "", row.campus || "—"),
+                node("td", "", row.specKey || "—"),
+                node("td", "", demandBudget(row)),
+                node("td", "", String(row.deadline || "").replace("T", " ")));
+            const actions = node("td", "row-actions");
+            const pass = node("button", "btn btn-link btn-sm", "通过");
+            pass.type = "button";
+            pass.dataset.demandPass = row.demandId;
+            const reject = node("button", "btn btn-link btn-sm text-danger", "驳回");
+            reject.type = "button";
+            reject.dataset.demandReject = row.demandId;
+            actions.append(pass, reject);
+            tr.append(actions);
+            return tr;
+        }
+
+        function closeDemandReason() {
+            pendingReject = null;
+            reasonPanel.hidden = true;
+            reasonField.value = "";
+        }
+
+        async function loadDemand() {
+            demandAudit.setAttribute("aria-busy", "true");
+            status.textContent = "正在加载待审求物…";
+            try {
+                const page = await api("/api/admin/demand/pending?page=1&pageSize=20");
+                tbody.replaceChildren(...page.list.map(demandRow));
+                table.hidden = page.list.length === 0;
+                total.textContent = page.total + " 条待审";
+                status.textContent = page.list.length === 0 ? "当前没有待审求物。" : "";
+            } catch (error) {
+                table.hidden = true;
+                total.textContent = "未接入";
+                status.textContent = error.code === 3002
+                    ? "求物审核服务尚未接入（待成员3联调）：" + error.message
+                    : "加载待审求物失败：" + error.message;
+            } finally {
+                demandAudit.removeAttribute("aria-busy");
+            }
+        }
+
+        async function auditDemand(demandId, pass, remark) {
+            const body = { demandId: Number(demandId), pass };
+            if (remark) body.remark = remark;
+            await api("/api/admin/demand/audit", { method: "POST", body, operation: "demand-audit" });
+            toast(pass ? "求物已通过审核。" : "求物已驳回。", "success");
+            closeDemandReason();
+            await loadDemand();
+        }
+
+        demandAudit.addEventListener("click", event => {
+            const pass = event.target.closest("[data-demand-pass]");
+            if (pass) {
+                withButton(pass, () => auditDemand(pass.dataset.demandPass, true, null));
+                return;
+            }
+            const reject = event.target.closest("[data-demand-reject]");
+            if (reject) {
+                pendingReject = reject.dataset.demandReject;
+                reasonPanel.hidden = false;
+                reasonField.value = "";
+                reasonField.focus();
+                return;
+            }
+            if (event.target.closest("[data-demand-cancel]")) closeDemandReason();
+        });
+
+        reasonPanel.addEventListener("submit", event => {
+            event.preventDefault();
+            if (!pendingReject) return;
+            const remark = reasonField.value.trim();
+            if (!remark) {
+                toast("驳回求物必须填写原因。");
+                reasonField.focus();
+                return;
+            }
+            withButton(reasonPanel.querySelector('button[type="submit"]'), () => auditDemand(pendingReject, false, remark));
+        });
+
+        loadDemand();
+    }
+
+    const appealRoot = document.querySelector("[data-appeal-root]");
+    if (appealRoot) {
+        const form = appealRoot.querySelector("[data-appeal-form]");
+        form.addEventListener("submit", event => {
+            event.preventDefault();
+            if (!valid(form)) return;
+            const appealId = Number(form.elements.appealId.value);
+            const pass = form.elements.pass.value === "true";
+            const result = form.elements.result.value.trim();
+            const body = { appealId, pass, result: result || null };
+            withButton(form.querySelector('button[type="submit"]'), async () => {
+                await api("/api/admin/credit/appeal/audit", { method: "POST", body, operation: "appeal-audit" });
+                toast("申诉复核已提交。", "success");
+                form.reset();
+            });
+        });
+    }
+
+    const marketRoot = document.querySelector("[data-market-root]");
+    if (marketRoot) {
+        const form = marketRoot.querySelector("[data-market-form]");
+        form.addEventListener("submit", event => {
+            event.preventDefault();
+            if (!valid(form)) return;
+            const orderId = Number(form.elements.orderId.value);
+            const reason = form.elements.reason.value.trim();
+            withButton(form.querySelector('button[type="submit"]'), async () => {
+                const saved = await api("/api/admin/market/exclude", { method: "POST",
+                    body: { orderId, reason }, operation: "market-exclude" });
+                toast(saved && saved.excluded ? "成交单 #" + saved.orderId + " 已排除出参考统计。"
+                    : "成交单 #" + orderId + " 已更新参考统计状态。", "success");
+                form.reset();
+            });
+        });
     }
 
     const dictionary = document.querySelector("[data-dict-root]");

@@ -91,6 +91,10 @@
         SET `phone` = #{phone}, `avatar_path` = #{avatarPath}, `campus` = #{campus}
         WHERE id = #{id} AND is_deleted = 0
     </update>
+    <update id="updateAvatar">
+        UPDATE `user` SET `avatar_path` = #{avatarPath}
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
     <update id="updatePassword">
         UPDATE `user` SET password_hash = #{passwordHash}
         WHERE id = #{id} AND is_deleted = 0

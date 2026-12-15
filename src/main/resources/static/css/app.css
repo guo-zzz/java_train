@@ -152,6 +152,10 @@ h3 { font-size: 1rem; }
 .template-option small { color: var(--muted); font-size: .75rem; }
 .template-status { margin: 0; color: var(--muted); font-size: .82rem; }
 .profile-card { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+.profile-identity { display: flex; align-items: center; gap: .9rem; min-width: 0; }
+.profile-avatar-frame { flex: 0 0 auto; width: 4.25rem; height: 4.25rem; }
+.profile-avatar { width: 4.25rem; height: 4.25rem; border-radius: 50%; object-fit: cover; border: 2px solid var(--green-pale); background: #eef4f1; }
+.profile-avatar-empty { display: grid; place-items: center; color: var(--muted); font-size: .82rem; }
 .status-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; }
 .status-tabs .btn { --bs-btn-padding-y: .26rem; --bs-btn-font-size: .86rem; }
 .row-actions { white-space: nowrap; }
