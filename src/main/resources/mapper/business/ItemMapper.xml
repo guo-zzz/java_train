@@ -36,6 +36,11 @@
         SELECT <include refid="columns"/> FROM `item`
         WHERE id = #{id} AND is_deleted = 0
     </select>
+    <select id="findByIds" resultMap="row">
+        SELECT <include refid="columns"/> FROM `item`
+        WHERE is_deleted = 0 AND id IN
+        <foreach collection="ids" item="it" open="(" separator="," close=")">#{it}</foreach>
+    </select>
     <insert id="insert" parameterType="edu.csu.campusloop.entity.Item" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO `item` SET
         <trim suffixOverrides=",">
@@ -78,8 +83,8 @@
         WHERE id = #{id} AND is_deleted = 0 AND status = #{oldStatus}
           AND lock_type IS NULL AND lock_ref_id IS NULL
     </update>
-    <select id="liveIdsForShare" resultType="int">
-        SELECT id FROM item WHERE owner_id = #{ownerId} AND status = 1 AND is_deleted = 0
+    <select id="occupyingIdsForShare" resultType="int">
+        SELECT id FROM item WHERE owner_id = #{ownerId} AND status IN (0, 1, 2) AND is_deleted = 0
         ORDER BY id LIMIT #{limit} FOR SHARE
     </select>
 
@@ -150,5 +155,17 @@
             <when test='"price_desc".equals(query.sort)'>price IS NULL, price DESC,</when>
         </choose>
         created_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countPending" resultType="long">
+        SELECT COUNT(1) FROM item
+        WHERE is_deleted = 0 AND status = 0
+        <if test="categoryId != null">AND category_id = #{categoryId}</if>
+    </select>
+    <select id="findPending" resultMap="row">
+        SELECT <include refid="columns"/> FROM item
+        WHERE is_deleted = 0 AND status = 0
+        <if test="categoryId != null">AND category_id = #{categoryId}</if>
+        ORDER BY created_at ASC, id ASC LIMIT #{limit} OFFSET #{offset}
     </select>
 </mapper>

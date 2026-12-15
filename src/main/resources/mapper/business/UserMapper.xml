@@ -78,6 +78,23 @@
         UPDATE `user` SET real_name = #{realName}, student_no = #{studentNo}, verify_status = #{pending}
         WHERE id = #{id} AND role = 'student' AND status = 1 AND is_deleted = 0 AND verify_status = #{previous}
     </update>
+    <update id="auditVerification">
+        UPDATE `user` SET verify_status = #{next}
+        WHERE id = #{id} AND role = 'student' AND is_deleted = 0 AND verify_status = #{expected}
+    </update>
+    <update id="updateStatus">
+        UPDATE `user` SET status = #{status}
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+    <update id="updateProfile">
+        UPDATE `user`
+        SET `phone` = #{phone}, `avatar_path` = #{avatarPath}, `campus` = #{campus}
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+    <update id="updatePassword">
+        UPDATE `user` SET password_hash = #{passwordHash}
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
 
 
     <update id="addCredit">
@@ -94,5 +111,23 @@
 
     <select id="activeAdmins" resultType="int">
         SELECT id FROM `user` WHERE role = 'admin' AND status = 1 AND is_deleted = 0 ORDER BY id
+    </select>
+
+    <sql id="adminFilter">
+        WHERE is_deleted = 0
+        <if test="verifyStatus != null">AND verify_status = #{verifyStatus}</if>
+        <if test="status != null">AND status = #{status}</if>
+        <if test="keyword != null and keyword != ''">
+            AND (`username` LIKE CONCAT('%', #{keyword}, '%')
+            OR `real_name` LIKE CONCAT('%', #{keyword}, '%')
+            OR `student_no` LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+    </sql>
+    <select id="countAdminPage" resultType="int">
+        SELECT COUNT(*) FROM `user` <include refid="adminFilter"/>
+    </select>
+    <select id="findAdminPage" resultMap="row">
+        SELECT <include refid="columns"/> FROM `user` <include refid="adminFilter"/>
+        ORDER BY id DESC LIMIT #{offset}, #{limit}
     </select>
 </mapper>

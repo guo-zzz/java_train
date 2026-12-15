@@ -10,6 +10,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -46,6 +48,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<Result<Void>> uploadLimit() {
         return json(Result.fail(ResultCode.INVALID_IMAGE));
+    }
+
+    /** 请求方法或内容类型写错属于调用方参数问题，返回 1001，不落 3001 服务端错误与 ERROR 日志。 */
+    @ExceptionHandler({HttpRequestMethodNotSupportedException.class, HttpMediaTypeNotSupportedException.class})
+    public ResponseEntity<Result<Void>> unsupportedRequest() {
+        return json(Result.fail(ResultCode.PARAM_ERROR));
     }
 
     @ExceptionHandler(DuplicateKeyException.class)

@@ -16,7 +16,8 @@ public interface ItemMapper {
                            @Param("lockRefId") Integer lockRefId, @Param("nextStatus") int nextStatus);
     int transitionUnreserved(@Param("id") Integer id, @Param("oldStatus") int oldStatus,
                              @Param("nextStatus") int nextStatus, @Param("auditRemark") String auditRemark);
-    java.util.List<Integer> liveIdsForShare(@Param("ownerId") Integer ownerId, @Param("limit") int limit);
+    /** 占用发布额度的物品：待审、在售、锁定均计入。锁定读，供发布/重提/审核串行判断上限。 */
+    java.util.List<Integer> occupyingIdsForShare(@Param("ownerId") Integer ownerId, @Param("limit") int limit);
 
     int updateSubmission(@Param("row") Item row, @Param("oldStatus") int oldStatus);
     boolean hasActiveTrade(@Param("id") Integer id);
@@ -28,4 +29,10 @@ public interface ItemMapper {
     long countPublic(@Param("query") edu.csu.campusloop.query.ItemSearchQuery query);
     java.util.List<Item> findPublic(@Param("query") edu.csu.campusloop.query.ItemSearchQuery query,
                                    @Param("offset") long offset, @Param("limit") int limit);
+
+    long countPending(@Param("categoryId") Integer categoryId);
+    java.util.List<Item> findPending(@Param("categoryId") Integer categoryId,
+                                     @Param("offset") long offset, @Param("limit") int limit);
+
+    java.util.List<Item> findByIds(@Param("ids") java.util.List<Integer> ids);
 }

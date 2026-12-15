@@ -1,9 +1,7 @@
 package edu.csu.campusloop.controller;
 
 import edu.csu.campusloop.common.Page;
-import edu.csu.campusloop.common.RequireRole;
 import edu.csu.campusloop.common.Result;
-import edu.csu.campusloop.common.Role;
 import edu.csu.campusloop.dto.TemplateIdDto;
 import edu.csu.campusloop.query.TemplateListQuery;
 import edu.csu.campusloop.service.TemplateService;
@@ -28,7 +26,6 @@ public class TemplateController {
     }
 
     @GetMapping("/detail")
-    @RequireRole(Role.STUDENT)
     public Result<TemplateView> detail(@Valid TemplateIdDto input) {
         return templates.detail(input);
     }

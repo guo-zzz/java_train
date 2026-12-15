@@ -4,13 +4,16 @@ import edu.csu.campusloop.common.Page;
 import edu.csu.campusloop.common.RequireRole;
 import edu.csu.campusloop.common.Result;
 import edu.csu.campusloop.common.Role;
+import edu.csu.campusloop.dto.FavoriteDto;
 import edu.csu.campusloop.dto.ItemIdDto;
 import edu.csu.campusloop.dto.ItemOffShelfDto;
 import edu.csu.campusloop.dto.ItemPublishDto;
 import edu.csu.campusloop.dto.ItemUpdateDto;
 import edu.csu.campusloop.query.ItemMyQuery;
 import edu.csu.campusloop.query.ItemSearchQuery;
+import edu.csu.campusloop.service.FavoriteService;
 import edu.csu.campusloop.service.ItemService;
+import edu.csu.campusloop.vo.FavoriteView;
 import edu.csu.campusloop.vo.ItemDetail;
 import edu.csu.campusloop.vo.ItemPublishView;
 import edu.csu.campusloop.vo.ItemStatusView;
@@ -27,9 +30,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/item")
 public class ItemController {
     private final ItemService items;
+    private final FavoriteService favorites;
 
-    public ItemController(ItemService items) {
+    public ItemController(ItemService items, FavoriteService favorites) {
         this.items = items;
+        this.favorites = favorites;
     }
 
     @PostMapping(value = "/publish", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -66,5 +71,11 @@ public class ItemController {
     @RequireRole(Role.STUDENT)
     public Result<Page<ItemSummary>> my(ItemMyQuery input) {
         return items.my(input);
+    }
+
+    /** API-067：收藏 / 取消收藏。 */
+    @PostMapping("/favorite")
+    public Result<FavoriteView> favorite(@Valid @RequestBody FavoriteDto input) {
+        return favorites.setFavorite(input);
     }
 }

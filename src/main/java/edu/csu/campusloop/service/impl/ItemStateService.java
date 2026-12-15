@@ -8,12 +8,12 @@ import edu.csu.campusloop.common.Result;
 import edu.csu.campusloop.common.ResultCode;
 import edu.csu.campusloop.common.Role;
 import edu.csu.campusloop.common.Statuses;
-import edu.csu.campusloop.entity.CreditLog;
+import edu.csu.campusloop.dto.CreditEvent;
 import edu.csu.campusloop.entity.Item;
-import edu.csu.campusloop.mapper.CreditLogMapper;
 import edu.csu.campusloop.mapper.ItemMapper;
 import edu.csu.campusloop.mapper.SysDictMapper;
 import edu.csu.campusloop.mapper.UserMapper;
+import edu.csu.campusloop.service.CreditService;
 import edu.csu.campusloop.util.JsonUtil;
 import edu.csu.campusloop.vo.ItemStatusView;
 import java.util.ArrayList;
@@ -43,15 +43,15 @@ public class ItemStateService {
         }
     }
 
-    private static final int LIVE_LIMIT = 10;
+    private static final int OCCUPY_LIMIT = 10;
     private final ItemMapper items;
     private final UserMapper users;
     private final OwnershipGuard ownership;
-    private final CreditLogMapper credit;
+    private final CreditService credit;
     private final SysDictMapper dictionary;
     private final JsonUtil json;
 
-    public ItemStateService(ItemMapper items, UserMapper users, OwnershipGuard ownership, CreditLogMapper credit,
+    public ItemStateService(ItemMapper items, UserMapper users, OwnershipGuard ownership, CreditService credit,
                             SysDictMapper dictionary, JsonUtil json) {
         this.items = items;
         this.users = users;
@@ -70,6 +70,24 @@ public class ItemStateService {
     public void resubmit(Item previous, Item submission) {
         requireEditable(previous);
         BizException.isTrue(items.updateSubmission(submission, previous.status) == 1, ResultCode.INVALID_STATE);
+    }
+
+    /**
+     * 新发布一件物品：先锁发布者 user 行串行化同人的并发发布，再统计待审+在售+锁定的占用数。
+     * 锁定读（FOR SHARE）保证并发事务能看到已提交的新增行。
+     */
+    public void requirePublishQuota(Integer ownerId) {
+        users.findPublisherForUpdate(ownerId);
+        BizException.isTrue(occupyingCount(ownerId) < OCCUPY_LIMIT, ResultCode.ITEM_LIMIT);
+    }
+
+    /**
+     * 编辑重提：原件若已占用额度（待审、在售）不重复计数；下架、驳回件重提后变为待审，占用量加一。
+     */
+    public void requireResubmitQuota(Item previous) {
+        users.findPublisherForUpdate(previous.ownerId);
+        int extra = occupying(previous.status) ? 0 : 1;
+        BizException.isTrue(occupyingCount(previous.ownerId) + extra <= OCCUPY_LIMIT, ResultCode.ITEM_LIMIT);
     }
 
     public void requireEditable(Item row) {
@@ -101,7 +119,10 @@ public class ItemStateService {
             BizException.isTrue(publisher != null && publisher.status == Statuses.User.ENABLED.code()
                     && Role.STUDENT.code().equals(publisher.role)
                     && Statuses.Verify.permitsStudentActivity(publisher.verifyStatus), ResultCode.FORBIDDEN);
-            BizException.isTrue(hasLiveSpace(row.ownerId), ResultCode.ITEM_LIMIT);
+            BizException.isTrue(publisher.creditScore != null && publisher.creditScore >= 60,
+                    ResultCode.CREDIT_RESTRICTED);
+            // 待审件本身已占一个额度：审核前复查占用总数未越过上限，超限则保持待审且不加分。
+            BizException.isTrue(occupyingCount(row.ownerId) <= OCCUPY_LIMIT, ResultCode.ITEM_LIMIT);
             awardFirstApproval(row);
         }
         move(row, PENDING, next, reason);
@@ -125,39 +146,32 @@ public class ItemStateService {
             owners.add(row.ownerId);
         }
         if (next == LIVE) {
-            // Approval and release share the publisher lock so a returning item cannot exceed the live cap.
+            // 额度按“待审+在售+锁定”总数计算，锁定件解回在售占用总数不变，不增加额度。
             owners.forEach(users::findPublisherForUpdate);
         }
         for (var row : rows) {
-            Statuses.Item target = next == LIVE && !hasLiveSpace(row.ownerId) ? OFF_SHELF : next;
-            BizException.isTrue(items.resolveReservation(row.id, source.code(), referenceId, target.code()) == 1,
+            BizException.isTrue(items.resolveReservation(row.id, source.code(), referenceId, next.code()) == 1,
                     ResultCode.INVALID_STATE);
         }
     }
 
     private void awardFirstApproval(Item row) {
-        if (credit.hasPublishCredit(row.ownerId, row.id)) {
-            return;
-        }
         var rule = dictionary.findEnabled("credit_rule", "publish");
         BizException.isTrue(rule != null && rule.valueJson != null, ResultCode.SYSTEM_ERROR);
         JsonNode delta = json.parse(rule.valueJson, JsonNode.class).get("delta");
         BizException.isTrue(delta != null && delta.isInt(), ResultCode.SYSTEM_ERROR);
-        var entry = new CreditLog();
-        entry.userId = row.ownerId;
-        entry.bizType = "publish";
-        entry.bizId = row.id;
-        entry.ruleCode = "publish";
-        entry.delta = delta.intValue();
-        entry.reason = "物品首次审核通过";
-        entry.eventKey = "credit:publish:item:" + row.id;
-        BizException.isTrue(users.addCredit(row.ownerId, entry.delta) == 1, ResultCode.SYSTEM_ERROR);
-        entry.balanceAfter = users.creditBalance(row.ownerId);
-        BizException.isTrue(credit.insert(entry) == 1, ResultCode.SYSTEM_ERROR);
+        // 全平台唯一记账入口：判重、余额、流水都由 CreditService 负责，事件键与 F06 约定一致。
+        credit.apply(new CreditEvent("credit:publish:item:" + row.id, row.ownerId, "publish",
+                delta.intValue(), "publish", row.id, "物品首次审核通过"));
     }
 
-    private boolean hasLiveSpace(Integer ownerId) {
-        return items.liveIdsForShare(ownerId, LIVE_LIMIT).size() < LIVE_LIMIT;
+    private int occupyingCount(Integer ownerId) {
+        // 多取一条用于判断“是否已达到或超过上限”，只作哨兵，不参与业务展示。
+        return items.occupyingIdsForShare(ownerId, OCCUPY_LIMIT + 1).size();
+    }
+
+    private static boolean occupying(int status) {
+        return status == PENDING.code() || status == LIVE.code() || status == LOCKED.code();
     }
 
     private Item lockedRow(Integer id) {

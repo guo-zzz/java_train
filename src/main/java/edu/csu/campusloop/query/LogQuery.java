@@ -5,6 +5,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 public class LogQuery extends PageQuery {
     private Integer operatorId;
+    private String operation;
     private String bizType;
     @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime from;
@@ -17,6 +18,15 @@ public class LogQuery extends PageQuery {
 
     public void setOperatorId(Integer operatorId) {
         this.operatorId = operatorId;
+    }
+
+    /** 审计约定按「人 / 操作 / 业务 / 时间」查，操作码精确匹配。 */
+    public String getOperation() {
+        return operation;
+    }
+
+    public void setOperation(String operation) {
+        this.operation = operation;
     }
 
     public String getBizType() {

@@ -42,4 +42,36 @@
             `handled_at` = #{handledAt},
         </trim>
     </insert>
+
+    <select id="findByIdForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM `report`
+        WHERE id = #{id} AND is_deleted = 0
+        FOR UPDATE
+    </select>
+
+    <select id="countByStatus" resultType="long">
+        SELECT COUNT(*) FROM `report`
+        WHERE is_deleted = 0
+        <if test="status != null">AND `status` = #{status}</if>
+    </select>
+
+    <select id="findPage" resultMap="row">
+        SELECT <include refid="columns"/> FROM `report`
+        WHERE is_deleted = 0
+        <if test="status != null">AND `status` = #{status}</if>
+        ORDER BY `created_at` DESC, `id` DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <update id="claim">
+        UPDATE `report`
+        SET `status` = 1, `handler_id` = #{handlerId}
+        WHERE id = #{id} AND `status` = 0 AND `handler_id` IS NULL AND is_deleted = 0
+    </update>
+
+    <update id="handle">
+        UPDATE `report`
+        SET `status` = #{status}, `action` = #{action}, `result` = #{result}, `handled_at` = NOW()
+        WHERE id = #{id} AND `handler_id` = #{handlerId} AND `status` = 1 AND is_deleted = 0
+    </update>
 </mapper>

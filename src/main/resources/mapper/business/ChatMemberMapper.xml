@@ -35,4 +35,9 @@
         SELECT EXISTS(SELECT 1 FROM chat_member
         WHERE session_id = #{sessionId} AND user_id = #{userId} AND is_deleted = 0)
     </select>
+
+    <select id="findAlias" resultType="string">
+        SELECT `alias` FROM `chat_member`
+        WHERE session_id = #{sessionId} AND user_id = #{userId} AND is_deleted = 0
+    </select>
 </mapper>

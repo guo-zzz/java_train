@@ -27,4 +27,16 @@
             <if test="status != null">`status` = #{status},</if>
         </trim>
     </insert>
+    <select id="findByUserAndItem" resultMap="row">
+        SELECT <include refid="columns"/> FROM `favorite`
+        WHERE user_id = #{userId} AND item_id = #{itemId}
+    </select>
+    <update id="updateStatus">
+        UPDATE `favorite` SET status = #{status} WHERE id = #{id}
+    </update>
+    <insert id="upsert">
+        INSERT INTO `favorite` (`user_id`, `item_id`, `status`)
+        VALUES (#{userId}, #{itemId}, #{status})
+        ON DUPLICATE KEY UPDATE status = #{status}
+    </insert>
 </mapper>

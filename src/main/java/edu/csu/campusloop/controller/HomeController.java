@@ -1,24 +1,43 @@
 package edu.csu.campusloop.controller;
 
 import edu.csu.campusloop.common.BizException;
+import edu.csu.campusloop.common.OperLogService;
+import edu.csu.campusloop.common.Page;
 import edu.csu.campusloop.common.ResultCode;
 import edu.csu.campusloop.common.Role;
 import edu.csu.campusloop.common.SessionManager;
 import edu.csu.campusloop.common.Statuses;
 import edu.csu.campusloop.common.UserContext;
 import edu.csu.campusloop.dto.ItemIdDto;
+import edu.csu.campusloop.query.AdminUserQuery;
+import edu.csu.campusloop.query.AuditQuery;
+import edu.csu.campusloop.query.CatalogListQuery;
 import edu.csu.campusloop.query.ItemMyQuery;
 import edu.csu.campusloop.query.ItemSearchQuery;
+import edu.csu.campusloop.query.LogQuery;
 import edu.csu.campusloop.query.NotifyQuery;
+import edu.csu.campusloop.query.ReportListQuery;
+import edu.csu.campusloop.query.TemplateListQuery;
+import edu.csu.campusloop.service.ContentAuditService;
+import edu.csu.campusloop.service.AccountAdminService;
+import edu.csu.campusloop.service.ClubService;
+import edu.csu.campusloop.service.CourseService;
+import edu.csu.campusloop.service.DictService;
 import edu.csu.campusloop.service.ItemService;
 import edu.csu.campusloop.service.NotificationService;
+import edu.csu.campusloop.service.ProfileService;
+import edu.csu.campusloop.service.ReportService;
+import edu.csu.campusloop.service.TemplateService;
 import edu.csu.campusloop.service.UiPageService;
+import edu.csu.campusloop.vo.OperLogView;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
@@ -39,17 +58,44 @@ public class HomeController {
             "departure", new Module("离校清单", "集中整理离校前需要流转的物品。", "暂无离校清单", true),
             "activity", new Module("校园活动", "查看校园内的循环流转与公益活动。", "暂无公开活动", false));
     private static final ZoneId CAMPUS_ZONE = ZoneId.of("Asia/Shanghai");
+    private static final DateTimeFormatter LOG_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    /** 与 DictServiceImpl 的类型白名单保持一致，避免页面把非法类型传进服务层。 */
+    private static final Set<String> DICT_TYPES =
+            Set.of("condition", "campus", "place", "credit_rule", "credit_level");
 
     private final SessionManager sessions;
     private final ItemService items;
     private final NotificationService notifications;
     private final UiPageService pages;
+    private final TemplateService templates;
+    private final ProfileService profiles;
+    private final ContentAuditService audits;
+    private final DictService dictionaries;
+    private final ReportService reports;
+    private final OperLogService logs;
+    private final AccountAdminService accounts;
+    private final CourseService courses;
+    private final ClubService clubs;
 
-    public HomeController(SessionManager sessions, ItemService items, NotificationService notifications, UiPageService pages) {
+    public HomeController(SessionManager sessions, ItemService items, NotificationService notifications,
+                          UiPageService pages, TemplateService templates, ProfileService profiles,
+                          ContentAuditService audits, DictService dictionaries, ReportService reports,
+                          OperLogService logs, AccountAdminService accounts, CourseService courses,
+                          ClubService clubs) {
         this.sessions = sessions;
         this.items = items;
         this.notifications = notifications;
         this.pages = pages;
+        this.templates = templates;
+        this.profiles = profiles;
+        this.audits = audits;
+        this.dictionaries = dictionaries;
+        this.reports = reports;
+        this.logs = logs;
+        this.accounts = accounts;
+        this.courses = courses;
+        this.clubs = clubs;
     }
 
     @ModelAttribute
@@ -103,7 +149,7 @@ public class HomeController {
     @GetMapping("/pages/login")
     public String login(@RequestParam(defaultValue = "") String next, Model model) {
         model.addAttribute("campuses", pages.campuses());
-        if (next.matches("/pages/(publish|profile|messages|dashboard|ledger|modules/(chat|swap|departure))")) {
+        if (next.matches("/pages/(publish|profile|messages|dashboard|ledger|admin/audit|admin/config|admin/report|admin/log|admin/account|items/[0-9]+|modules/(chat|swap|departure))")) {
             model.addAttribute("afterLogin", next);
         }
         return view(model, "login", "登录");
@@ -116,6 +162,7 @@ public class HomeController {
             model.addAttribute("campuses", pages.campuses());
             model.addAttribute("conditions", pages.conditions());
             model.addAttribute("courses", pages.courses());
+            model.addAttribute("templates", templates.list(new TemplateListQuery()).data().list());
         }
         return view(model, "publish", "发布闲置");
     }
@@ -124,10 +171,33 @@ public class HomeController {
     public String profile(ItemMyQuery query, Model model) {
         if (allowed(model, null, "/pages/profile")) {
             model.addAttribute("profile", pages.profile());
+            model.addAttribute("me", profiles.profile().data());
+            model.addAttribute("campuses", pages.campuses());
             model.addAttribute("itemStatuses", List.of("待审核", "在售", "已锁定", "已完成", "已下架", "审核未通过"));
             model.addAttribute("results", items.my(query).data());
         }
         return view(model, "profile", "个人中心");
+    }
+
+    @GetMapping("/pages/items/{id}/edit")
+    public String editItem(@PathVariable int id, Model model) {
+        if (allowed(model, Role.STUDENT, "/pages/items/" + id + "/edit")) {
+            try {
+                model.addAttribute("editItem", items.detailForEdit(new ItemIdDto(id)).data());
+                model.addAttribute("categories", pages.categories(false));
+                model.addAttribute("campuses", pages.campuses());
+                model.addAttribute("conditions", pages.conditions());
+                model.addAttribute("courses", pages.courses());
+                model.addAttribute("activePage", "profile");
+            } catch (BizException failure) {
+                var code = failure.resultCode();
+                if (code != ResultCode.NOT_FOUND && code != ResultCode.FORBIDDEN && code != ResultCode.INVALID_STATE) {
+                    throw failure;
+                }
+                model.addAttribute("emptyTitle", "该物品不可编辑");
+            }
+        }
+        return view(model, "publish", "编辑闲置");
     }
 
     @GetMapping("/pages/messages")
@@ -147,6 +217,81 @@ public class HomeController {
         return view(model, "dashboard", "数据看板");
     }
 
+    @GetMapping("/pages/admin/audit")
+    public String adminAudit(AuditQuery query, Model model) {
+        if (allowed(model, Role.ADMIN, "/pages/admin/audit")) {
+            model.addAttribute("results", audits.itemPending(query).data());
+        }
+        return view(model, "admin-audit", "内容审核后台");
+    }
+
+    @GetMapping("/pages/admin/config")
+    public String adminConfig(@RequestParam(required = false) String type, Model model) {
+        if (allowed(model, Role.ADMIN, "/pages/admin/config")) {
+            String current = type != null && DICT_TYPES.contains(type) ? type : "condition";
+            model.addAttribute("dictType", current);
+            model.addAttribute("entries", dictionaries.get(current).data());
+            model.addAttribute("categories", pages.categories(false));
+            model.addAttribute("courses", pages.courses());
+            // 模板维护页需要一次拉全量候选，模板总量远小于分页上限。
+            var templateQuery = new TemplateListQuery();
+            templateQuery.setPageSize(100);
+            model.addAttribute("templates", templates.list(templateQuery).data().list());
+            // 课程与社团总量都在百级以内，一次拉全量交给页面自行筛选，省掉翻页往返。
+            model.addAttribute("courseRows", courses.list(new CatalogListQuery()).data());
+            model.addAttribute("clubRows", clubs.list(new CatalogListQuery()).data());
+            model.addAttribute("campuses", pages.campuses());
+        }
+        return view(model, "admin-config", "基础配置");
+    }
+
+    @GetMapping("/pages/admin/report")
+    public String adminReport(ReportListQuery query, Model model) {
+        if (allowed(model, Role.ADMIN, "/pages/admin/report")) {
+            model.addAttribute("results", reports.list(query).data());
+            model.addAttribute("reportStatus", query.getStatus());
+        }
+        return view(model, "admin-report", "举报处理");
+    }
+
+    @GetMapping("/pages/admin/log")
+    public String adminLog(LogQuery query, Model model) {
+        if (allowed(model, Role.ADMIN, "/pages/admin/log")) {
+            model.addAttribute("logQuery", query);
+            // 表单回填与分页链接都要 yyyy-MM-dd HH:mm:ss，交给页面自己拼会丢掉秒导致回绑失败。
+            model.addAttribute("logFrom", query.getFrom() == null ? "" : query.getFrom().format(LOG_TIME));
+            model.addAttribute("logTo", query.getTo() == null ? "" : query.getTo().format(LOG_TIME));
+            try {
+                model.addAttribute("results", logs.query(query).data());
+            } catch (BizException failure) {
+                // 区间填反属于用户输入问题，给回提示比抛到全局处理器留一个空白页更好。
+                if (failure.resultCode() != ResultCode.PARAM_ERROR) {
+                    throw failure;
+                }
+                model.addAttribute("logError", "结束时间不能早于开始时间，请调整区间后重试。");
+                model.addAttribute("results", new Page<OperLogView>(0, List.of(), 0, 1, 12));
+            }
+        }
+        return view(model, "admin-log", "操作日志");
+    }
+
+    @GetMapping("/pages/admin/account")
+    public String adminAccount(@RequestParam(defaultValue = "pending") String scope, AdminUserQuery query,
+                               Model model) {
+        if (allowed(model, Role.ADMIN, "/pages/admin/account")) {
+            // 「待复核」标签强制只看待复核，避免管理员把已通过的账号误当待办；「全部账号」才放开认证状态。
+            String current = "all".equals(scope) ? "all" : "pending";
+            if ("pending".equals(current)) {
+                query.setVerifyStatus(Statuses.Verify.PENDING_REVIEW.code());
+            }
+            model.addAttribute("userScope", current);
+            model.addAttribute("userQuery", query);
+            model.addAttribute("campuses", pages.campuses());
+            model.addAttribute("results", accounts.list(query).data());
+        }
+        return view(model, "admin-account", "账号与认证");
+    }
+
     @GetMapping("/pages/ledger")
     public String ledger(Model model) {
         if (allowed(model, Role.CLUB, "/pages/ledger")) {
@@ -161,6 +306,15 @@ public class HomeController {
         if (module == null) {
             model.addAttribute("emptyTitle", "页面不存在");
             return view(model, "module", "未找到");
+        }
+        if ("departure".equals(key)) {
+            if (allowed(model, null, "/pages/modules/" + key)) {
+                // 只把仍在接收的社团交给页面，暂停接收的社团选中后保存会被服务端拒绝。
+                model.addAttribute("clubs", pages.receivingClubs());
+                model.addAttribute("campuses", pages.campuses());
+            }
+            model.addAttribute("activePage", key);
+            return view(model, "departure", module.title());
         }
         if (!module.privatePage() || allowed(model, null, "/pages/modules/" + key)) {
             model.addAttribute("moduleSummary", module.summary());

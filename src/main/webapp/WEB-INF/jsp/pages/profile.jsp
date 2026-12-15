@@ -2,8 +2,50 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <div class="page-heading"><h1>个人中心</h1></div>
 <section class="panel padded profile-card">
-    <div><h2><c:out value="${profile.alias}"/></h2><p><c:out value="${profile.campus}"/><c:if test="${verified}"> <span class="verification">已认证</span></c:if></p></div>
+    <div><h2><c:out value="${profile.alias}"/></h2>
+        <p><span data-profile-campus><c:out value="${profile.campus}"/></span><c:if test="${verified}"> <span class="verification">已认证</span></c:if></p>
+        <p class="profile-contact">联系方式 <span data-profile-phone><c:out value="${empty me.phone ? '未填写' : me.phone}"/></span></p></div>
     <div class="profile-credit"><span>信用分</span><strong><c:out value="${profile.creditScore}"/></strong></div>
+</section>
+<details class="panel padded section-gap" data-profile-edit>
+    <summary>编辑资料</summary>
+    <p class="form-hint">仅校区与联系方式可自行修改。认证状态、信用分由系统生成，不能自改。</p>
+    <form id="profile-form" class="mt-3" method="post" action="${ctx}/api/user/profile/update" novalidate>
+        <label for="profile-campus" class="form-label">校区</label>
+        <select id="profile-campus" class="form-select" name="campus">
+            <option value="">未设置</option>
+            <c:forEach var="entry" items="${campuses}"><option value="<c:out value="${entry.value}"/>" ${me.campus eq entry.value ? 'selected' : ''}><c:out value="${entry.label}"/></option></c:forEach>
+        </select>
+        <label for="profile-phone" class="form-label mt-2">联系方式</label>
+        <input id="profile-phone" class="form-control" name="phone" maxlength="32" placeholder="手机号或常用联系方式" value="<c:out value="${me.phone}"/>">
+        <button class="btn btn-primary mt-3" type="submit">保存资料</button>
+    </form>
+</details>
+<details class="panel padded section-gap">
+    <summary>修改密码</summary>
+    <p class="form-hint">新密码 6—20 位，需与当前密码不同。保存后会话凭证会刷新，页面将自动重新加载。</p>
+    <form id="password-form" class="mt-3" method="post" action="${ctx}/api/user/password" novalidate>
+        <label for="password-old" class="form-label">当前密码</label>
+        <input class="form-control" id="password-old" name="oldPassword" type="password" required minlength="6" maxlength="20" autocomplete="current-password">
+        <label for="password-new" class="form-label mt-2">新密码</label>
+        <input class="form-control" id="password-new" name="newPassword" type="password" required minlength="6" maxlength="20" autocomplete="new-password">
+        <label for="password-confirm" class="form-label mt-2">确认新密码</label>
+        <input class="form-control" id="password-confirm" name="confirmPassword" type="password" required minlength="6" maxlength="20" autocomplete="new-password">
+        <button class="btn btn-primary mt-3" type="submit">保存新密码</button>
+    </form>
+</details>
+<section class="panel padded section-gap" aria-labelledby="profile-links-title">
+    <h2 id="profile-links-title">我的记录与入口</h2>
+    <p class="form-hint">集中查看已上线模块中的本人记录；订单、捐赠、技能等记录随对应模块接入后补充。</p>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-secondary" href="${ctx}/pages/publish">发布闲置</a>
+        <a class="btn btn-outline-secondary" href="${ctx}/pages/messages">消息中心</a>
+        <a class="btn btn-outline-secondary" href="${ctx}/pages/modules/demand">求物广场</a>
+        <a class="btn btn-outline-secondary" href="${ctx}/pages/modules/chat">匿名会话</a>
+        <a class="btn btn-outline-secondary" href="${ctx}/pages/modules/swap">三人换物</a>
+        <a class="btn btn-outline-secondary" href="${ctx}/pages/modules/departure">离校清单</a>
+        <a class="btn btn-outline-secondary" href="${ctx}/pages/modules/activity">校园活动</a>
+    </div>
 </section>
 <c:if test="${role eq 'student'}">
     <section class="panel padded section-gap">
@@ -33,16 +75,56 @@
         </c:if>
     </section>
 </c:if>
+<section class="panel padded section-gap" data-credit-root>
+    <div class="results-bar">
+        <h2>信用档案 <small data-credit-total aria-live="polite">加载中</small></h2>
+        <span class="credit-score">当前信用分 <strong data-credit-score><c:out value="${profile.creditScore}"/></strong></span>
+    </div>
+    <p class="form-hint">信用分由系统按成交流转、举报处置与申诉结果生成，不能自行修改。以下为按时间倒序的变动流水。</p>
+    <div class="table-responsive" data-credit-table hidden>
+        <table class="table app-table align-middle">
+            <thead><tr>
+                <th scope="col">时间</th><th scope="col">变动</th><th scope="col">变动后</th>
+                <th scope="col">原因</th><th scope="col">业务关联</th>
+            </tr></thead>
+            <tbody data-credit-rows></tbody>
+        </table>
+    </div>
+    <div data-credit-empty hidden>
+        <c:set var="emptyTitle" value="还没有信用变动记录" scope="request"/>
+        <c:set var="emptyHint" value="完成一次流转、接受一次审核处置或申诉成功后，这里会出现对应流水。" scope="request"/>
+        <jsp:include page="../fragments/empty.jsp"/>
+    </div>
+    <nav aria-label="信用流水分页" class="page-controls" data-pager></nav>
+</section>
+<c:set var="currentStatus" value="${itemMyQuery.status}"/>
 <section class="panel padded section-gap" data-profile-items>
     <template data-item-statuses><c:forEach var="label" items="${itemStatuses}"><span><c:out value="${label}"/></span></c:forEach></template>
     <div class="results-bar"><h2>我的物品 <small data-total aria-live="polite">${results.total} 件</small></h2><a class="btn btn-primary" href="${ctx}/pages/publish">发布闲置</a></div>
+    <nav class="status-tabs" aria-label="按状态筛选" data-status-tabs>
+        <c:set var="isAll" value="${empty currentStatus}"/>
+        <c:set var="isPending" value="${not empty currentStatus and currentStatus eq 0}"/>
+        <c:set var="isLive" value="${not empty currentStatus and currentStatus eq 1}"/>
+        <c:set var="isLocked" value="${not empty currentStatus and currentStatus eq 2}"/>
+        <c:set var="isRejected" value="${not empty currentStatus and currentStatus eq 5}"/>
+        <c:set var="isOffShelf" value="${not empty currentStatus and currentStatus eq 4}"/>
+        <a class="btn btn-sm ${isAll ? 'btn-primary' : 'btn-outline-secondary'}" href="${ctx}/pages/profile" data-status-filter="" aria-current="${isAll ? 'true' : 'false'}">全部</a>
+        <a class="btn btn-sm ${isPending ? 'btn-primary' : 'btn-outline-secondary'}" href="${ctx}/pages/profile?status=0" data-status-filter="0" aria-current="${isPending ? 'true' : 'false'}">待审核</a>
+        <a class="btn btn-sm ${isLive ? 'btn-primary' : 'btn-outline-secondary'}" href="${ctx}/pages/profile?status=1" data-status-filter="1" aria-current="${isLive ? 'true' : 'false'}">在售</a>
+        <a class="btn btn-sm ${isLocked ? 'btn-primary' : 'btn-outline-secondary'}" href="${ctx}/pages/profile?status=2" data-status-filter="2" aria-current="${isLocked ? 'true' : 'false'}">已锁定</a>
+        <a class="btn btn-sm ${isRejected ? 'btn-primary' : 'btn-outline-secondary'}" href="${ctx}/pages/profile?status=5" data-status-filter="5" aria-current="${isRejected ? 'true' : 'false'}">审核未通过</a>
+        <a class="btn btn-sm ${isOffShelf ? 'btn-primary' : 'btn-outline-secondary'}" href="${ctx}/pages/profile?status=4" data-status-filter="4" aria-current="${isOffShelf ? 'true' : 'false'}">已下架</a>
+    </nav>
     <div class="table-responsive" data-profile-table ${empty results.list ? 'hidden' : ''}>
         <table class="table app-table align-middle">
             <thead><tr><th scope="col">物品</th><th scope="col">流转方式</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
             <tbody data-profile-rows><c:forEach var="item" items="${results.list}">
                 <tr><td><c:out value="${item.title}"/></td><td>${item.tradeMode eq 'consign' ? '低价寄售' : '以物换物'}</td>
                 <td><c:out value="${itemStatuses[item.status]}"/></td>
-                <td><a href="${ctx}/pages/items/${item.itemId}">查看</a></td></tr>
+                <td class="row-actions"><a href="${ctx}/pages/items/${item.itemId}">查看</a>
+                <c:if test="${item.status ne 2 and item.status ne 3}"><a href="${ctx}/pages/items/${item.itemId}/edit">编辑</a></c:if>
+                <c:if test="${item.status eq 1}"><button class="btn btn-link btn-sm" type="button" data-off-shelf="${item.itemId}">下架</button></c:if>
+                <c:if test="${item.status ne 2 and item.status ne 3}"><button class="btn btn-link btn-sm text-danger" type="button" data-item-delete="${item.itemId}">删除</button></c:if></td></tr>
             </c:forEach></tbody>
         </table>
     </div>

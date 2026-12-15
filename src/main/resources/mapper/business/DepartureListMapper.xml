@@ -57,4 +57,45 @@
         WHERE id = #{id} AND status = 0 AND is_deleted = 0 AND deadline &lt;= #{now}
           AND <include refid="allDetailsResolved"/>
     </update>
+
+    <resultMap id="summary" type="edu.csu.campusloop.vo.DepartureSummary" autoMapping="false">
+        <constructor>
+            <idArg column="id" javaType="java.lang.Integer"/>
+            <arg column="name" javaType="java.lang.String"/>
+            <arg column="deadline" javaType="java.time.LocalDateTime"/>
+            <arg column="status" javaType="java.lang.Integer"/>
+            <arg column="item_count" javaType="java.lang.Integer"/>
+            <arg column="authorized_count" javaType="java.lang.Integer"/>
+        </constructor>
+    </resultMap>
+    <!-- 两个计数子查询按清单过滤，一次查询带出摘要，避免逐条清单再统计。 -->
+    <sql id="summaryColumns">
+        l.`id`, l.`name`, l.`deadline`, l.`status`,
+        (SELECT COUNT(*) FROM departure_item d WHERE d.list_id = l.id AND d.is_deleted = 0) AS item_count,
+        (SELECT COUNT(*) FROM departure_item d
+         WHERE d.list_id = l.id AND d.is_deleted = 0 AND d.authorized = 1) AS authorized_count
+    </sql>
+    <select id="countMine" resultType="long">
+        SELECT COUNT(*) FROM departure_list
+        WHERE user_id = #{userId} AND is_deleted = 0
+        <if test="status != null">AND status = #{status}</if>
+    </select>
+    <select id="findMine" resultMap="summary">
+        SELECT <include refid="summaryColumns"/> FROM departure_list l
+        WHERE l.user_id = #{userId} AND l.is_deleted = 0
+        <if test="status != null">AND l.status = #{status}</if>
+        ORDER BY l.created_at DESC, l.id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="findSummary" resultMap="summary">
+        SELECT <include refid="summaryColumns"/> FROM departure_list l
+        WHERE l.id = #{id} AND l.is_deleted = 0
+    </select>
+    <update id="updateBasic">
+        UPDATE departure_list SET `name` = #{name}, `deadline` = #{deadline}, `club_id` = #{clubId}
+        WHERE id = #{id} AND status = 0 AND is_deleted = 0
+    </update>
+    <update id="close">
+        UPDATE departure_list SET status = 2
+        WHERE id = #{id} AND status = 0 AND is_deleted = 0
+    </update>
 </mapper>

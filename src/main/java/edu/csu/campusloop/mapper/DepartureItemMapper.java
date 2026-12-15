@@ -12,4 +12,13 @@ public interface DepartureItemMapper {
     java.util.List<Integer> dueIds(@Param("now") java.time.LocalDateTime now, @Param("limit") int limit);
     DepartureItem findForUpdate(@Param("id") Integer id);
     int resolve(@Param("id") Integer id, @Param("status") int status, @Param("keepActive") boolean keepActive);
+
+    /** 含已软删行：编辑清单时既要判断在册明细，也要能复活曾经移除的同一件物品。 */
+    java.util.List<DepartureItem> findByListId(@Param("listId") Integer listId);
+    DepartureItem findActiveByItem(@Param("itemId") Integer itemId);
+    int softDelete(@Param("listId") Integer listId, @Param("itemId") Integer itemId);
+    int revive(DepartureItem row);
+    int updateAuthorized(@Param("listId") Integer listId, @Param("itemIds") java.util.List<Integer> itemIds,
+                         @Param("authorized") int authorized);
+    int releaseUnlinked(@Param("listId") Integer listId);
 }

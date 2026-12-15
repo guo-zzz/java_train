@@ -51,4 +51,21 @@
         SELECT <include refid="columns"/> FROM item_template WHERE <include refid="enabledFilters"/>
         ORDER BY checked_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}
     </select>
+
+    <select id="findForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM `item_template` WHERE id = #{id} AND is_deleted = 0 FOR UPDATE
+    </select>
+
+    <update id="update" parameterType="edu.csu.campusloop.entity.ItemTemplate">
+        UPDATE `item_template` SET
+        `name` = #{name},
+        `category_id` = #{categoryId},
+        `course_id` = #{courseId},
+        `title` = #{title},
+        `spec_key` = #{specKey},
+        `accessory_hint` = #{accessoryHint},
+        `checked_at` = #{checkedAt}
+        <if test="status != null">, `status` = #{status}</if>
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
 </mapper>

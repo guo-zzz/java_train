@@ -46,4 +46,35 @@
         <if test="!keepActive">, active_item_id = NULL</if>
         WHERE id = #{id} AND status = 0 AND is_deleted = 0
     </update>
+
+    <select id="findByListId" resultMap="row">
+        SELECT <include refid="columns"/> FROM departure_item
+        WHERE list_id = #{listId} ORDER BY id
+    </select>
+    <!-- active_item_id 即占用开关，只有效清单的明细才有值；据此判断物品是否已被别的清单占住。 -->
+    <select id="findActiveByItem" resultMap="row">
+        SELECT <include refid="columns"/> FROM departure_item
+        WHERE active_item_id = #{itemId} AND is_deleted = 0 LIMIT 1
+    </select>
+    <update id="softDelete">
+        UPDATE departure_item SET is_deleted = 1, active_item_id = NULL
+        WHERE list_id = #{listId} AND item_id = #{itemId} AND is_deleted = 0 AND status = 0
+    </update>
+    <update id="revive">
+        UPDATE departure_item SET is_deleted = 0, active_item_id = #{activeItemId},
+            authorized = #{authorized}, status = 0
+        WHERE list_id = #{listId} AND item_id = #{itemId} AND is_deleted = 1
+    </update>
+    <update id="updateAuthorized">
+        UPDATE departure_item SET authorized = #{authorized}
+        WHERE list_id = #{listId} AND is_deleted = 0 AND status = 0
+          AND item_id IN
+        <foreach collection="itemIds" item="it" open="(" separator="," close=")">#{it}</foreach>
+    </update>
+    <!-- 关闭清单只释放「没生成过快捐申请」的明细；已转待审/被拒收的明细要保持占用，等申请自身终结。 -->
+    <update id="releaseUnlinked">
+        UPDATE departure_item SET active_item_id = NULL
+        WHERE list_id = #{listId} AND is_deleted = 0 AND active_item_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM donation dn WHERE dn.departure_item_id = departure_item.id)
+    </update>
 </mapper>

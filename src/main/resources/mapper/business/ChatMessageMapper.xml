@@ -31,4 +31,13 @@
             <if test="status != null">`status` = #{status},</if>
         </trim>
     </insert>
+
+    <select id="findByIds" resultMap="row">
+        SELECT <include refid="columns"/> FROM `chat_message`
+        WHERE is_deleted = 0
+        <if test="sessionId != null">AND `session_id` = #{sessionId}</if>
+        AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY id
+    </select>
 </mapper>

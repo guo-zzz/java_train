@@ -2,9 +2,11 @@ package edu.csu.campusloop.service;
 
 import edu.csu.campusloop.common.BizException;
 import edu.csu.campusloop.common.ResultCode;
+import edu.csu.campusloop.common.Statuses;
 import edu.csu.campusloop.common.UserContext;
 import edu.csu.campusloop.dto.ItemIdDto;
 import edu.csu.campusloop.mapper.CategoryMapper;
+import edu.csu.campusloop.mapper.ClubMapper;
 import edu.csu.campusloop.mapper.CourseMapper;
 import edu.csu.campusloop.mapper.SysDictMapper;
 import edu.csu.campusloop.mapper.UserMapper;
@@ -19,15 +21,17 @@ public class UiPageService {
 
     private final CategoryMapper categories;
     private final CourseMapper courses;
+    private final ClubMapper clubs;
     private final SysDictMapper dictionary;
     private final UserMapper users;
     private final ItemService items;
     private final FileStorageService files;
 
-    public UiPageService(CategoryMapper categories, CourseMapper courses, SysDictMapper dictionary, UserMapper users,
-                         ItemService items, FileStorageService files) {
+    public UiPageService(CategoryMapper categories, CourseMapper courses, ClubMapper clubs, SysDictMapper dictionary,
+                         UserMapper users, ItemService items, FileStorageService files) {
         this.categories = categories;
         this.courses = courses;
+        this.clubs = clubs;
         this.dictionary = dictionary;
         this.users = users;
         this.items = items;
@@ -45,6 +49,14 @@ public class UiPageService {
 
     public List<Option> campuses() {
         return options("campus");
+    }
+
+    /** 离校清单的接收社团下拉：只给仍在接收的社团，暂停接收的选中后保存会被服务端拒绝。 */
+    public List<Option> receivingClubs() {
+        return clubs.findList("", Statuses.Club.RECEIVING.code()).stream()
+                .map(row -> new Option(row.id.toString(), row.acceptScope == null ? row.name
+                        : row.name + " · " + row.acceptScope))
+                .toList();
     }
 
     public List<Option> conditions() {

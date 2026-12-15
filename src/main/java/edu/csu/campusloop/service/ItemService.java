@@ -19,6 +19,8 @@ public interface ItemService {
     Result<ItemStatusView> offShelf(ItemOffShelfDto input);
     Result<Boolean> delete(ItemIdDto input);
     Result<ItemDetail> detail(ItemIdDto input);
+    /** 编辑页专用：本人且状态可编辑才返回详情，否则 1003/1006/2005。 */
+    Result<ItemDetail> detailForEdit(ItemIdDto input);
     Result<Page<ItemSummary>> search(ItemSearchQuery query);
     Result<Page<ItemSummary>> my(ItemMyQuery input);
 }
