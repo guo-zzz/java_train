@@ -88,11 +88,7 @@
     </update>
     <update id="updateProfile">
         UPDATE `user`
-        <set>
-            <if test="phone != null">`phone` = #{phone},</if>
-            <if test="avatarPath != null">`avatar_path` = #{avatarPath},</if>
-            <if test="campus != null">`campus` = #{campus},</if>
-        </set>
+        SET `phone` = #{phone}, `avatar_path` = #{avatarPath}, `campus` = #{campus}
         WHERE id = #{id} AND is_deleted = 0
     </update>
     <update id="updatePassword">

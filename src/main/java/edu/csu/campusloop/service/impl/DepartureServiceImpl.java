@@ -150,10 +150,12 @@ public class DepartureServiceImpl implements DepartureService {
         BizException.isTrue(lists.close(list.id) == 1, ResultCode.INVALID_STATE);
         // 只释放「还没生成快捐申请」的明细；已转待审或被拒收的保持占用，等申请自身终结。
         details.releaseUnlinked(list.id);
-        AuditContext.change(list.id, Statuses.Departure.OPEN.code(), Statuses.Departure.CLOSED.code(), null);
-        if (input.reason() != null && !input.reason().isBlank()) {
-            // DDD 没有给关闭原因留列，按业务日志留存，不落库。
-            LOG.info("Departure list {} closed by user {}: {}", list.id, user.userId(), input.reason().strip());
+        String closeReason = input.reason() == null || input.reason().isBlank() ? null : input.reason().strip();
+        AuditContext.change(list.id, Statuses.Departure.OPEN.code(), Statuses.Departure.CLOSED.code(), null,
+                closeReason);
+        if (closeReason != null) {
+            // 关闭原因随审计摘要写入 oper_log（summary.detail），应用日志同样保留一份便于排查。
+            LOG.info("Departure list {} closed by user {}: {}", list.id, user.userId(), closeReason);
         }
         return Result.ok(lists.findSummary(list.id));
     }

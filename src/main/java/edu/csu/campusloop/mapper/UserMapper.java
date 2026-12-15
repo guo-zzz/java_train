@@ -24,7 +24,7 @@ public interface UserMapper {
     /** 管理员启停账号。 */
     int updateStatus(@Param("id") Integer id, @Param("status") int status);
 
-    /** 本人可改项：联系方式、头像、校区。传 null 的项保持不变。 */
+    /** 本人可改项：联系方式、头像、校区。传 null 的项写为 NULL（清空），未提交的字段由服务层补回原值。 */
     int updateProfile(@Param("id") Integer id, @Param("phone") String phone,
                       @Param("avatarPath") String avatarPath, @Param("campus") String campus);
 

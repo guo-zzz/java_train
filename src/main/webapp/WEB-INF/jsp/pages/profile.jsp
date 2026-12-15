@@ -34,6 +34,19 @@
         <button class="btn btn-primary mt-3" type="submit">保存新密码</button>
     </form>
 </details>
+<section class="panel padded section-gap" aria-labelledby="profile-links-title">
+    <h2 id="profile-links-title">我的记录与入口</h2>
+    <p class="form-hint">集中查看已上线模块中的本人记录；订单、捐赠、技能等记录随对应模块接入后补充。</p>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-secondary" href="${ctx}/pages/publish">发布闲置</a>
+        <a class="btn btn-outline-secondary" href="${ctx}/pages/messages">消息中心</a>
+        <a class="btn btn-outline-secondary" href="${ctx}/pages/modules/demand">求物广场</a>
+        <a class="btn btn-outline-secondary" href="${ctx}/pages/modules/chat">匿名会话</a>
+        <a class="btn btn-outline-secondary" href="${ctx}/pages/modules/swap">三人换物</a>
+        <a class="btn btn-outline-secondary" href="${ctx}/pages/modules/departure">离校清单</a>
+        <a class="btn btn-outline-secondary" href="${ctx}/pages/modules/activity">校园活动</a>
+    </div>
+</section>
 <c:if test="${role eq 'student'}">
     <section class="panel padded section-gap">
         <h2>校园身份认证</h2>

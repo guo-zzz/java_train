@@ -287,12 +287,15 @@
         if (!valid(profileForm)) return;
         const campus = profileForm.elements.campus;
         withButton(profileForm.querySelector('button[type="submit"]'), async () => {
-            await api("/api/user/profile/update", { method: "POST", operation: "profile-update",
+            const saved = await api("/api/user/profile/update", { method: "POST", operation: "profile-update",
                 body: Object.fromEntries(new FormData(profileForm)) });
+            // 以服务端保存结果回填，避免本地清空与实际持久化不一致。
+            const campusLabels = new Map(Array.from(campus.options, option => [option.value, option.textContent.trim()]));
+            profileForm.elements.campus.value = saved.campus || "";
+            profileForm.elements.phone.value = saved.phone || "";
             document.querySelector("[data-profile-campus]").textContent =
-                campus.selectedOptions[0]?.textContent.trim() || "未设置";
-            document.querySelector("[data-profile-phone]").textContent =
-                profileForm.elements.phone.value.trim() || "未填写";
+                campusLabels.get(saved.campus || "") || "未设置";
+            document.querySelector("[data-profile-phone]").textContent = saved.phone || "未填写";
             profileForm.closest("[data-profile-edit]").open = false;
             toast("资料已更新。", "success");
         });
@@ -1346,7 +1349,7 @@
             }
             const remove = event.target.closest("[data-item-delete]");
             if (remove) {
-                if (!confirm("删除后不可恢复，已产生的流转记录也会一并失效。确认删除？")) return;
+                if (!confirm("删除后不可恢复，物品将不再展示；已产生的流转记录仍会保留。确认删除？")) return;
                 withButton(remove, async () => {
                     await api("/api/item/delete", { method: "POST", operation: "delete:" + remove.dataset.itemDelete,
                         body: { itemId: Number(remove.dataset.itemDelete) } });

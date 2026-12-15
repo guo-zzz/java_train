@@ -83,8 +83,8 @@
         WHERE id = #{id} AND is_deleted = 0 AND status = #{oldStatus}
           AND lock_type IS NULL AND lock_ref_id IS NULL
     </update>
-    <select id="liveIdsForShare" resultType="int">
-        SELECT id FROM item WHERE owner_id = #{ownerId} AND status = 1 AND is_deleted = 0
+    <select id="occupyingIdsForShare" resultType="int">
+        SELECT id FROM item WHERE owner_id = #{ownerId} AND status IN (0, 1, 2) AND is_deleted = 0
         ORDER BY id LIMIT #{limit} FOR SHARE
     </select>
 

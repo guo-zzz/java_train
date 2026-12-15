@@ -54,7 +54,7 @@ mybatis:
 
 campus-loop:
   auth:
-    white-list: /api/login,/api/auth/code,/api/auth/register,/api/health,/api/item/search,/api/item/detail,/api/item/hot,/api/item/categories,/api/skill/list,/api/activity/list,/api/activity/detail,/api/course/list,/api/club/list,/api/market/price,/api/donation/certificate/verify,/api/review/list,/api/demand/list,/api/demand/detail,/api/demand/hot,/api/template/list
+    white-list: /api/login,/api/auth/code,/api/auth/register,/api/health,/api/item/search,/api/item/detail,/api/item/hot,/api/item/categories,/api/skill/list,/api/activity/list,/api/activity/detail,/api/course/list,/api/club/list,/api/market/price,/api/donation/certificate/verify,/api/review/list,/api/demand/list,/api/demand/detail,/api/demand/hot,/api/template/list,/api/template/detail
     email-domains: ${CAMPUS_LOOP_EMAIL_DOMAINS:csu.edu.cn}
     mail-from: ${CAMPUS_LOOP_MAIL_FROM:${spring.mail.username:}}
   jobs:

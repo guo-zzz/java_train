@@ -57,16 +57,22 @@ public class UserServiceImpl implements UserService {
     @Transactional(rollbackFor = Exception.class)
     public Result<ProfileView> updateProfile(ProfileUpdateDto input) {
         Integer userId = UserContext.require().userId();
-        String phone = trimToNull(input.phone());
-        String avatarPath = trimToNull(input.avatarPath());
-        String campus = trimToNull(input.campus());
-        if (campus != null) {
+        // 字段为 null 表示本次未提交该字段，保持原值；字段非 null 而 trim 后为空，表示主动清空。
+        boolean touchPhone = input.phone() != null;
+        boolean touchAvatar = input.avatarPath() != null;
+        boolean touchCampus = input.campus() != null;
+        BizException.isTrue(touchPhone || touchAvatar || touchCampus, ResultCode.PARAM_ERROR);
+        String campus = touchCampus ? trimToNull(input.campus()) : null;
+        if (touchCampus && campus != null) {
             BizException.isTrue(dictionary.findEnabled("campus", campus) != null, ResultCode.PARAM_ERROR);
         }
-        if (phone != null || avatarPath != null || campus != null) {
-            BizException.isTrue(users.updateProfile(userId, phone, avatarPath, campus) == 1,
-                    ResultCode.SYSTEM_ERROR);
-        }
+        var current = users.findById(userId);
+        BizException.isTrue(current != null, ResultCode.NOT_LOGIN);
+        String nextPhone = touchPhone ? trimToNull(input.phone()) : current.phone;
+        String nextAvatar = touchAvatar ? trimToNull(input.avatarPath()) : current.avatarPath;
+        String nextCampus = touchCampus ? campus : current.campus;
+        BizException.isTrue(users.updateProfile(userId, nextPhone, nextAvatar, nextCampus) == 1,
+                ResultCode.SYSTEM_ERROR);
         AuditContext.change(userId, null, null, null);
         return profiles.profile();
     }

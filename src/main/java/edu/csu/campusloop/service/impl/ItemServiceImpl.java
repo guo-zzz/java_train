@@ -82,6 +82,7 @@ public class ItemServiceImpl implements ItemService {
     @Transactional(rollbackFor = Exception.class)
     public Result<ItemPublishView> publish(ItemPublishDto input) {
         var user = ownership.requireVerifiedStudent();
+        states.requirePublishQuota(user.userId());
         validator.validateCount(0, count(input.images()));
         var credit = users.creditBalance(user.userId());
         BizException.isTrue(credit != null && credit >= 60, ResultCode.CREDIT_RESTRICTED);
@@ -100,6 +101,7 @@ public class ItemServiceImpl implements ItemService {
         ownership.requireVerifiedStudent();
         var previous = states.owned(input.itemId());
         states.requireEditable(previous);
+        states.requireResubmitQuota(previous);
         var current = images.findActive(previous.id);
         // API-005 约定 keepImageIds 为选填：缺省表示保留当前全部图片，只有显式传空数组才表示不保留。
         var kept = input.keepImageIds() == null
