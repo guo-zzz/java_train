@@ -29,9 +29,56 @@
         `description`, `status`, `first_response_at`, `audit_remark`, `created_at`, `updated_at`,
         `is_deleted`
     </sql>
+
+    <resultMap id="summary" type="edu.csu.campusloop.vo.DemandSummary" autoMapping="false">
+        <constructor>
+            <idArg column="id" javaType="java.lang.Integer"/>
+            <arg column="demand_type" javaType="java.lang.Integer"/>
+            <arg column="course_id" javaType="java.lang.Integer"/>
+            <arg column="title" javaType="java.lang.String"/>
+            <arg column="spec_key" javaType="java.lang.String"/>
+            <arg column="campus" javaType="java.lang.String"/>
+            <arg column="deadline" javaType="java.time.LocalDateTime"/>
+            <arg column="status" javaType="java.lang.Integer"/>
+            <arg column="requester_alias" javaType="java.lang.String"/>
+            <arg column="category_id" javaType="java.lang.Integer"/>
+            <arg column="budget_min" javaType="java.math.BigDecimal"/>
+            <arg column="budget_max" javaType="java.math.BigDecimal"/>
+            <arg column="accessory_hint" javaType="java.lang.String"/>
+            <arg column="description" javaType="java.lang.String"/>
+            <arg column="created_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="hot" type="edu.csu.campusloop.vo.HotDemandView" autoMapping="false">
+        <constructor>
+            <arg column="campus" javaType="java.lang.String"/>
+            <arg column="category_id" javaType="java.lang.Integer"/>
+            <arg column="course_id" javaType="java.lang.Integer"/>
+            <arg column="spec_key" javaType="java.lang.String"/>
+            <arg column="deadline" javaType="java.time.LocalDateTime"/>
+            <arg column="unmet_count" javaType="long"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="summaryColumns">
+        d.`id`, d.`demand_type`, d.`course_id`, d.`title`, d.`spec_key`, d.`campus`,
+        d.`deadline`, d.`status`, u.`public_alias` AS `requester_alias`,
+        d.`category_id`, d.`budget_min`, d.`budget_max`, d.`accessory_hint`,
+        d.`description`, d.`created_at`
+    </sql>
+    <sql id="summaryFrom">
+        FROM `demand` d JOIN `user` u ON u.id = d.user_id
+        WHERE d.`is_deleted` = 0
+    </sql>
+
     <select id="findById" resultMap="row">
         SELECT <include refid="columns"/> FROM `demand`
         WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <select id="findForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM `demand`
+        WHERE id = #{id} AND is_deleted = 0 FOR UPDATE
     </select>
     <insert id="insert" parameterType="edu.csu.campusloop.entity.Demand" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO `demand` SET
@@ -54,6 +101,92 @@
         </trim>
     </insert>
 
+    <update id="updateSubmission">
+        UPDATE `demand` SET
+            `demand_type` = #{row.demandType},
+            `course_id` = #{row.courseId},
+            `category_id` = #{row.categoryId},
+            `title` = #{row.title},
+            `spec_key` = #{row.specKey},
+            `budget_min` = #{row.budgetMin},
+            `budget_max` = #{row.budgetMax},
+            `campus` = #{row.campus},
+            `deadline` = #{row.deadline},
+            `accessory_hint` = #{row.accessoryHint},
+            `description` = #{row.description},
+            `status` = 0,
+            `audit_remark` = NULL
+        WHERE id = #{row.id} AND user_id = #{row.userId}
+          AND status = #{oldStatus} AND is_deleted = 0
+    </update>
+    <update id="withdraw">
+        UPDATE `demand` SET `status` = 4
+        WHERE id = #{id} AND user_id = #{userId} AND status = #{oldStatus} AND is_deleted = 0
+    </update>
+    <update id="markFirstResponse">
+        UPDATE `demand` SET `first_response_at` = #{now}
+        WHERE id = #{id} AND first_response_at IS NULL AND status = 1 AND is_deleted = 0
+    </update>
+
+    <select id="countPublic" resultType="long">
+        SELECT COUNT(1) FROM `demand` d
+        WHERE d.`is_deleted` = 0 AND d.`status` = 1 AND d.`deadline` &gt; #{now}
+        <if test="campus != null">AND d.`campus` = #{campus}</if>
+        <if test="categoryId != null">AND d.`category_id` = #{categoryId}</if>
+    </select>
+    <select id="findPublic" resultMap="summary">
+        SELECT <include refid="summaryColumns"/>
+        <include refid="summaryFrom"/>
+        AND d.`status` = 1 AND d.`deadline` &gt; #{now}
+        <if test="campus != null">AND d.`campus` = #{campus}</if>
+        <if test="categoryId != null">AND d.`category_id` = #{categoryId}</if>
+        ORDER BY d.`created_at` DESC, d.`id` DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="countMine" resultType="long">
+        SELECT COUNT(1) FROM `demand` d
+        WHERE d.`is_deleted` = 0 AND d.`user_id` = #{userId}
+        <if test="campus != null">AND d.`campus` = #{campus}</if>
+        <if test="categoryId != null">AND d.`category_id` = #{categoryId}</if>
+    </select>
+    <select id="findMine" resultMap="summary">
+        SELECT <include refid="summaryColumns"/>
+        <include refid="summaryFrom"/>
+        AND d.`user_id` = #{userId}
+        <if test="campus != null">AND d.`campus` = #{campus}</if>
+        <if test="categoryId != null">AND d.`category_id` = #{categoryId}</if>
+        ORDER BY d.`created_at` DESC, d.`id` DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="findSimilar" resultMap="summary">
+        SELECT <include refid="summaryColumns"/>
+        <include refid="summaryFrom"/>
+        AND d.`user_id` = #{userId}
+        AND d.`campus` = #{campus}
+        AND d.`category_id` = #{categoryId}
+        AND d.`spec_key` = #{specKey}
+        AND d.`status` IN (0, 1)
+        AND (d.`status` = 0 OR d.`deadline` &gt; #{now})
+        <if test="excludeId != null">AND d.`id` &lt;&gt; #{excludeId}</if>
+        ORDER BY d.`created_at` DESC, d.`id` DESC
+    </select>
+    <select id="findSummary" resultMap="summary">
+        SELECT <include refid="summaryColumns"/>
+        <include refid="summaryFrom"/>
+        AND d.`id` = #{id}
+    </select>
+
+    <select id="findHot" resultMap="hot">
+        SELECT d.`campus`, d.`category_id`, d.`course_id`, d.`spec_key`,
+               MIN(d.`deadline`) AS `deadline`, COUNT(DISTINCT d.`user_id`) AS `unmet_count`
+        FROM `demand` d
+        WHERE d.`status` = 1 AND d.`deadline` &gt; #{now} AND d.`is_deleted` = 0
+          AND d.`campus` = #{campus}
+        <if test="categoryId != null">AND d.`category_id` = #{categoryId}</if>
+        GROUP BY d.`campus`, d.`category_id`, d.`course_id`, d.`spec_key`
+        ORDER BY `unmet_count` DESC, `deadline` ASC,
+                 d.`category_id` ASC, d.`course_id` ASC, d.`spec_key` ASC
+    </select>
 
     <select id="dueIds" resultType="int">
         SELECT id FROM demand WHERE is_deleted = 0 AND status = 1 AND deadline &lt;= #{now}
