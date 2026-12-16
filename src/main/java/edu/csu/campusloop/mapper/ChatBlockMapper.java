@@ -8,4 +8,8 @@ import org.apache.ibatis.annotations.Param;
 public interface ChatBlockMapper {
     ChatBlock findById(@Param("id") Integer id);
     int insert(ChatBlock row);
+
+    boolean existsActiveBetween(@Param("userA") Integer userA, @Param("userB") Integer userB);
+    int upsert(@Param("userId") Integer userId, @Param("blockedUserId") Integer blockedUserId,
+               @Param("status") int status);
 }

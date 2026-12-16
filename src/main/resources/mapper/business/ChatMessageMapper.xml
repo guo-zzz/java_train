@@ -17,6 +17,23 @@
         `id`, `session_id`, `sender_id`, `client_message_id`, `content`, `status`,
         `created_at`, `updated_at`, `is_deleted`
     </sql>
+    <resultMap id="view" type="edu.csu.campusloop.vo.ChatMessageView" autoMapping="false">
+        <constructor>
+            <idArg column="message_id" javaType="java.lang.Integer"/>
+            <arg column="sender_alias" javaType="java.lang.String"/>
+            <arg column="content" javaType="java.lang.String"/>
+            <arg column="created_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+    <sql id="viewColumns">
+        m.`id` AS `message_id`, cm.`alias` AS `sender_alias`, m.`content`, m.`created_at`
+    </sql>
+    <sql id="viewFrom">
+        FROM `chat_message` m
+        JOIN `chat_member` cm ON cm.`session_id` = m.`session_id`
+            AND cm.`user_id` = m.`sender_id` AND cm.`is_deleted` = 0
+        WHERE m.`is_deleted` = 0
+    </sql>
     <select id="findById" resultMap="row">
         SELECT <include refid="columns"/> FROM `chat_message`
         WHERE id = #{id} AND is_deleted = 0
@@ -39,5 +56,34 @@
         AND id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
         ORDER BY id
+    </select>
+
+    <select id="findByClientMessageId" resultMap="row">
+        SELECT <include refid="columns"/> FROM `chat_message`
+        WHERE `session_id` = #{sessionId} AND `sender_id` = #{senderId}
+          AND `client_message_id` = #{clientMessageId} AND `is_deleted` = 0
+    </select>
+    <select id="findByClientMessageIdForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM `chat_message`
+        WHERE `session_id` = #{sessionId} AND `sender_id` = #{senderId}
+          AND `client_message_id` = #{clientMessageId} AND `is_deleted` = 0
+        FOR UPDATE
+    </select>
+    <select id="findViewById" resultMap="view">
+        SELECT <include refid="viewColumns"/>
+        <include refid="viewFrom"/>
+        AND m.`id` = #{id}
+    </select>
+    <select id="findAfter" resultMap="view">
+        SELECT <include refid="viewColumns"/>
+        <include refid="viewFrom"/>
+        AND m.`session_id` = #{sessionId} AND m.`status` = 1
+        <if test="afterMessageId != null">AND m.`id` &gt; #{afterMessageId}</if>
+        ORDER BY m.`id` ASC
+        LIMIT #{limit}
+    </select>
+    <select id="countRecentBySender" resultType="long">
+        SELECT COUNT(1) FROM `chat_message`
+        WHERE `sender_id` = #{senderId} AND `is_deleted` = 0 AND `created_at` &gt;= #{since}
     </select>
 </mapper>

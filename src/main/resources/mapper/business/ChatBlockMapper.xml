@@ -27,4 +27,18 @@
             <if test="status != null">`status` = #{status},</if>
         </trim>
     </insert>
+
+    <select id="existsActiveBetween" resultType="boolean">
+        SELECT EXISTS(
+            SELECT 1 FROM `chat_block`
+            WHERE `status` = 1 AND `is_deleted` = 0
+              AND ((`user_id` = #{userA} AND `blocked_user_id` = #{userB})
+                OR (`user_id` = #{userB} AND `blocked_user_id` = #{userA}))
+        )
+    </select>
+    <insert id="upsert">
+        INSERT INTO `chat_block` (`user_id`, `blocked_user_id`, `status`)
+        VALUES (#{userId}, #{blockedUserId}, #{status})
+        ON DUPLICATE KEY UPDATE `status` = #{status}, `is_deleted` = 0
+    </insert>
 </mapper>
