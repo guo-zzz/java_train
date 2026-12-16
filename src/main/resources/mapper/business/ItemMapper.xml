@@ -83,6 +83,11 @@
         WHERE id = #{id} AND is_deleted = 0 AND status = #{oldStatus}
           AND lock_type IS NULL AND lock_ref_id IS NULL
     </update>
+    <update id="incrementViewCount">
+        UPDATE item SET view_count = view_count + 1
+        WHERE id = #{id} AND is_deleted = 0 AND status = 1
+          AND lock_type IS NULL AND lock_ref_id IS NULL
+    </update>
     <select id="occupyingIdsForShare" resultType="int">
         SELECT id FROM item WHERE owner_id = #{ownerId} AND status IN (0, 1, 2) AND is_deleted = 0
         ORDER BY id LIMIT #{limit} FOR SHARE

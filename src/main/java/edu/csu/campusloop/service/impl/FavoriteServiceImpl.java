@@ -1,16 +1,22 @@
 package edu.csu.campusloop.service.impl;
 
 import edu.csu.campusloop.common.BizException;
+import edu.csu.campusloop.common.CacheService;
+import edu.csu.campusloop.common.RedisKeys;
 import edu.csu.campusloop.common.Result;
 import edu.csu.campusloop.common.ResultCode;
 import edu.csu.campusloop.common.UserContext;
 import edu.csu.campusloop.dto.FavoriteDto;
+import edu.csu.campusloop.entity.Favorite;
 import edu.csu.campusloop.mapper.FavoriteMapper;
 import edu.csu.campusloop.mapper.ItemMapper;
 import edu.csu.campusloop.service.FavoriteService;
+import edu.csu.campusloop.service.TagSignalService;
 import edu.csu.campusloop.vo.FavoriteView;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class FavoriteServiceImpl implements FavoriteService {
@@ -19,10 +25,15 @@ public class FavoriteServiceImpl implements FavoriteService {
 
     private final FavoriteMapper favorites;
     private final ItemMapper items;
+    private final TagSignalService tagSignals;
+    private final CacheService cache;
 
-    public FavoriteServiceImpl(FavoriteMapper favorites, ItemMapper items) {
+    public FavoriteServiceImpl(FavoriteMapper favorites, ItemMapper items, TagSignalService tagSignals,
+                               CacheService cache) {
         this.favorites = favorites;
         this.items = items;
+        this.tagSignals = tagSignals;
+        this.cache = cache;
     }
 
     @Override
@@ -32,10 +43,37 @@ public class FavoriteServiceImpl implements FavoriteService {
         BizException.isTrue(items.findById(input.itemId()) != null, ResultCode.NOT_FOUND);
         boolean wanted = Boolean.TRUE.equals(input.favorite());
         int next = wanted ? ON : OFF;
+        Favorite previous = favorites.findByUserAndItem(userId, input.itemId());
+        boolean wasFavorite = previous != null && Integer.valueOf(ON).equals(previous.status);
         // 唯一键 uk_favorite 兜住并发：同一用户重复收藏同一物品只会留下一条记录。
         BizException.isTrue(favorites.upsert(userId, input.itemId(), next) >= 1, ResultCode.SYSTEM_ERROR);
-        // DDD 要求「仅由未收藏变为收藏时产生信号」，信号走 API-029 /api/tag/touch 投递推荐。
-        // 推荐模块当前未实现；接入时在 upsert 之前读一次 findByUserAndItem 判断前值即可。
+        boolean added = !wasFavorite && next == ON;
+        boolean removed = wasFavorite && next == OFF;
+        if (added || removed) {
+            afterCommit(() -> {
+                if (added) {
+                    try {
+                        tagSignals.onFavorite(userId, input.itemId());
+                    } catch (RuntimeException ignored) {
+                        // 推荐信号允许丢弃；收藏事实已在上方事务内落库，不能反向影响收藏结果。
+                    }
+                }
+                cache.del(RedisKeys.recommendations(userId));
+            });
+        }
         return Result.ok(new FavoriteView(wanted));
+    }
+
+    private static void afterCommit(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
     }
 }

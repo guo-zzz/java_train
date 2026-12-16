@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.RecommendMapper">
+    <resultMap id="itemRow" type="edu.csu.campusloop.entity.Item" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="owner_id" property="ownerId"/>
+        <result column="category_id" property="categoryId"/>
+        <result column="course_id" property="courseId"/>
+        <result column="title" property="title"/>
+        <result column="spec_key" property="specKey"/>
+        <result column="condition_level" property="conditionLevel"/>
+        <result column="trade_mode" property="tradeMode"/>
+        <result column="expect_item" property="expectItem"/>
+        <result column="price" property="price"/>
+        <result column="campus" property="campus"/>
+        <result column="status" property="status"/>
+        <result column="lock_type" property="lockType"/>
+        <result column="lock_ref_id" property="lockRefId"/>
+        <result column="view_count" property="viewCount"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="itemColumns">
+        `id`, `owner_id`, `category_id`, `course_id`, `title`, `spec_key`,
+        `condition_level`, `trade_mode`, `expect_item`, `price`, `campus`,
+        `status`, `lock_type`, `lock_ref_id`, `view_count`, `created_at`, `is_deleted`
+    </sql>
+    <sql id="recallFilters">
+        campus = #{campus} AND owner_id &lt;&gt; #{excludeOwnerId}
+        AND status = 1 AND is_deleted = 0
+        AND lock_type IS NULL AND lock_ref_id IS NULL
+    </sql>
+    <sql id="hotFilters">
+        campus = #{campus} AND status = 1 AND is_deleted = 0
+        AND lock_type IS NULL AND lock_ref_id IS NULL
+        <if test="excludeOwnerId != null">AND owner_id &lt;&gt; #{excludeOwnerId}</if>
+    </sql>
+
+    <select id="findByCategory" resultMap="itemRow">
+        SELECT <include refid="itemColumns"/> FROM `item`
+        WHERE <include refid="recallFilters"/> AND category_id = #{categoryId}
+        ORDER BY view_count DESC, created_at DESC, id DESC
+        LIMIT #{limit}
+    </select>
+    <select id="findByCourse" resultMap="itemRow">
+        SELECT <include refid="itemColumns"/> FROM `item`
+        WHERE <include refid="recallFilters"/> AND course_id = #{courseId}
+        ORDER BY view_count DESC, created_at DESC, id DESC
+        LIMIT #{limit}
+    </select>
+    <select id="findBySpec" resultMap="itemRow">
+        SELECT <include refid="itemColumns"/> FROM `item`
+        WHERE <include refid="recallFilters"/> AND LOWER(spec_key) = #{specKey}
+        ORDER BY view_count DESC, created_at DESC, id DESC
+        LIMIT #{limit}
+    </select>
+    <select id="findHot" resultMap="itemRow">
+        SELECT <include refid="itemColumns"/> FROM `item`
+        WHERE <include refid="hotFilters"/>
+        ORDER BY view_count DESC, id DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

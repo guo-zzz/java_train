@@ -129,7 +129,7 @@ public class HomeController {
     @GetMapping("/pages/items/{id}")
     public String detail(@PathVariable int id, Model model) {
         try {
-            model.addAttribute("item", items.detail(new ItemIdDto(id)).data());
+            model.addAttribute("item", items.viewDetail(new ItemIdDto(id)).data());
             model.addAttribute("campuses", pages.campuses());
             model.addAttribute("conditions", pages.conditions());
         } catch (BizException failure) {
