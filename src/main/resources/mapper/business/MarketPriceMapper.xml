@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.MarketPriceMapper">
+    <resultMap id="aggregateRow" type="edu.csu.campusloop.mapper.MarketPriceAggregate" autoMapping="false">
+        <constructor>
+            <idArg column="sample_size" javaType="java.lang.Integer"/>
+            <arg column="mean_price" javaType="java.math.BigDecimal"/>
+            <arg column="min_price" javaType="java.math.BigDecimal"/>
+            <arg column="max_price" javaType="java.math.BigDecimal"/>
+            <arg column="start_at" javaType="java.time.LocalDateTime"/>
+            <arg column="end_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="itemSpec" type="edu.csu.campusloop.mapper.MarketItemSpec" autoMapping="false">
+        <constructor>
+            <arg column="spec_key" javaType="java.lang.String"/>
+            <arg column="course_id" javaType="java.lang.Integer"/>
+            <arg column="category_id" javaType="java.lang.Integer"/>
+        </constructor>
+    </resultMap>
+
+    <!--
+      E08 有效样本：o 与目标物品 i 均未删除、均为寄售；订单已完成、成交金额为正、
+      未被管理员排除，且完成时间落在最近 180 天内（含边界）。
+      courseId/categoryId 是可选过滤，不是存在性校验；不引用挂牌价 price，也不设强制限价。
+    -->
+    <select id="aggregate" resultMap="aggregateRow">
+        SELECT
+            COUNT(*) AS sample_size,
+            AVG(o.agreed_price) AS mean_price,
+            MIN(o.agreed_price) AS min_price,
+            MAX(o.agreed_price) AS max_price,
+            MIN(o.finished_at) AS start_at,
+            MAX(o.finished_at) AS end_at
+        FROM exchange_order o
+        JOIN item i ON i.id = o.item_id
+        WHERE o.is_deleted = 0
+          AND o.trade_mode = 'consign'
+          AND o.order_status = 3
+          AND o.agreed_price IS NOT NULL
+          AND o.agreed_price &gt; 0
+          AND o.price_excluded = 0
+          AND o.finished_at IS NOT NULL
+          AND o.finished_at &gt;= #{since}
+          AND o.finished_at &lt;= #{now}
+          AND i.is_deleted = 0
+          AND i.trade_mode = 'consign'
+          AND i.spec_key = #{specKey}
+          <if test="courseId != null">
+            AND i.course_id = #{courseId}
+          </if>
+          <if test="categoryId != null">
+            AND i.category_id = #{categoryId}
+          </if>
+    </select>
+
+    <select id="findItemSpec" resultMap="itemSpec">
+        SELECT `spec_key`, `course_id`, `category_id`
+        FROM `item`
+        WHERE `id` = #{itemId}
+    </select>
+
+    <update id="exclude">
+        UPDATE `exchange_order`
+        SET `price_excluded` = 1, `price_exclude_reason` = #{reason}
+        WHERE `id` = #{orderId}
+          AND `order_status` = 3
+          AND `trade_mode` = 'consign'
+          AND `agreed_price` IS NOT NULL
+          AND `agreed_price` &gt; 0
+          AND `price_excluded` = 0
+          AND `is_deleted` = 0
+    </update>
+</mapper>

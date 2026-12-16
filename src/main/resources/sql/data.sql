@@ -114,7 +114,7 @@ INSERT INTO `user`
     (`username`, `public_alias`, `password_hash`, `email`, `real_name`,
      `role`, `campus`, `club_id`, `verify_status`, `status`)
 SELECT 'admin', '管理员账号',
-       CASE WHEN REGEXP_LIKE(@campus_loop_admin_bcrypt,
+       CASE WHEN REGEXP_LIKE(CONVERT(@campus_loop_admin_bcrypt USING utf8mb4),
             '^[$]2[aby][$](0[4-9]|[12][0-9]|3[01])[$][./A-Za-z0-9]{53}$', 'c')
             THEN @campus_loop_admin_bcrypt END,
        'admin@example.edu.cn', '系统管理员', 'admin', 'main', NULL, 3, 1
@@ -126,7 +126,7 @@ INSERT INTO `user`
     (`username`, `public_alias`, `password_hash`, `email`, `real_name`,
      `role`, `campus`, `club_id`, `verify_status`, `status`)
 SELECT 'demo_student', '演示学生',
-       CASE WHEN REGEXP_LIKE(@campus_loop_demo_student_bcrypt,
+       CASE WHEN REGEXP_LIKE(CONVERT(@campus_loop_demo_student_bcrypt USING utf8mb4),
             '^[$]2[aby][$](0[4-9]|[12][0-9]|3[01])[$][./A-Za-z0-9]{53}$', 'c')
             THEN @campus_loop_demo_student_bcrypt END,
        'demo.student@example.edu.cn', NULL, 'student', 'main', NULL, 3, 1
@@ -137,7 +137,7 @@ INSERT INTO `user`
     (`username`, `public_alias`, `password_hash`, `email`, `real_name`,
      `role`, `campus`, `club_id`, `verify_status`, `status`)
 SELECT 'demo_club', '演示社团',
-       CASE WHEN REGEXP_LIKE(@campus_loop_demo_club_bcrypt,
+       CASE WHEN REGEXP_LIKE(CONVERT(@campus_loop_demo_club_bcrypt USING utf8mb4),
             '^[$]2[aby][$](0[4-9]|[12][0-9]|3[01])[$][./A-Za-z0-9]{53}$', 'c')
             THEN @campus_loop_demo_club_bcrypt END,
        'demo.club@example.edu.cn', NULL, 'club', 'main',

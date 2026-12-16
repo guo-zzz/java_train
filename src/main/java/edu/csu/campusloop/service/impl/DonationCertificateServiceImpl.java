@@ -34,7 +34,7 @@ public class DonationCertificateServiceImpl implements DonationCertificateServic
         var donation = donations.findById(id);
         BizException.isTrue(donation != null, ResultCode.NOT_FOUND);
         var user = UserContext.require();
-        BizException.isTrue(user.userId().equals(donation.donorId) ||
+        BizException.isTrue(user.role() == Role.ADMIN || user.userId().equals(donation.donorId) ||
                 user.role() == Role.CLUB && donation.clubId.equals(user.clubId()), ResultCode.FORBIDDEN);
         BizException.isTrue(donation.status == Statuses.Donation.RECEIVED.code(), ResultCode.CERTIFICATE_UNAVAILABLE);
         BizException.isTrue(donation.certificateStatus != Statuses.Certificate.FAILED.code(), ResultCode.FILE_GEN_FAIL);

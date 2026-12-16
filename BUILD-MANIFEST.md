@@ -1,6 +1,6 @@
 # 校园闲置互助流转平台构建清单
 
-设计基线为 Java 25、Spring Boot 4.1.1、MySQL 8.4、Redis 7.4。单 Maven 模块交付 `target/campus-loop.war`，主验收使用内嵌 Tomcat。版本依据为详细设计第二章和第十一章。
+设计基线为 Java 25、Spring Boot 4.1.1、MySQL 8.4、Redis 7.4。单 Maven 模块，交付版本 `1.0.0`，产物为 `target/campus-loop.war`，主验收使用内嵌 Tomcat。版本依据为详细设计第二章和第十一章。成员4补丁不新增第三方依赖；`pom.xml` 的版本由基线 `0.1.0-SNAPSHOT` 发布为 `1.0.0`。
 
 ## 直接依赖
 
@@ -53,10 +53,12 @@ POI 6.0.0 的上游 POM 声明 Commons Codec 1.23.0 和 Log4j API 2.26.1。项�
 | 版本 | 脚本 | 内容 |
 | --- | --- | --- |
 | `V001` | `src/main/resources/sql/schema.sql` | 建立 `campus_loop`、34 张业务表的 419 个字段及约束，并创建独立迁移表 `schema_version` |
-| `V002` | `src/main/resources/sql/data.sql` | 事务内初始化基础字典、分类、课程、社团和发布模板，按部署配置创建缺失账号 |
+| `V002` | `src/main/resources/sql/data.sql` | 事务内初始化基础字典、分类、课程、社团和发布模板，按部署配置创建缺失账号；用 `CONVERT(... USING utf8mb4)` 处理未设置的 BCrypt 会话变量，兼容 MySQL 8.0/8.4 的 `REGEXP_LIKE` 排序规则校验 |
 | `V003` | `src/main/resources/sql/migration/V003__departure_item_club.sql` | 为 `departure_item` 增加逐件接收社团 `club_id` 并回填已授权明细；提供同名 `.rollback.sql` |
 
 按版本顺序执行。迁移记录分别在建表全部完成和初始化事务成功时写入。`schema_version` 单独核对。
+
+新库：`schema.sql` 的 `departure_item` 已包含 `club_id` 并直接登记 `V003`，随后执行 `data.sql` 即完成初始化；两脚本均已实测连续执行两轮成功，重跑不重复插入种子数据。V001/V002 存量库：在 `data.sql` 之后执行 `src/main/resources/sql/migration/V003__departure_item_club.sql`（只回填 `authorized=1` 的旧明细）；回退执行同名 `.rollback.sql`（先将非空社团写入 `departure_item_club_backup` 再删列/索引/外键并删 V003 记录），需要时重新执行增量。实测旧库含一单多件、授权/未授权混合行时增量与回退、重放均保留明细且回填/清除正确。
 
 ## 构建与验收
 
@@ -72,6 +74,13 @@ java -jar target/campus-loop.war
 - WAR 用内嵌 Tomcat 启动。JSP/JSTL 和 CSS 实际返回 HTTP 200，`/api/health` 通过包内 Mapper XML 和 HikariCP 连接 MySQL。实测数据库停机及恢复、Redis 连接、外置配置和目录校验。
 - 从同一个 WAR 解包运行组件探针，Bean Validation、AspectJ、Lettuce、UTF-8 MIME 邮件构造、BCrypt、中文 PDF、XLSX 和二维码均通过。邮件验证覆盖 MIME 和 Angus SMTP 提供者加载。校园 SMTP 实发和外置容器待对应环境验证。
 - PDF 实测使用环境提供的 Noto Sans SC TrueType 文件，生成 PDF 后检查字体确已嵌入、中文可提取且页面可渲染。FontBox 忽略了该字体的 Format 14 cmap，本次覆盖常用简体中文样例。部署时提供支持嵌入的中文 TrueType 字体。[PDFBox 3.0.8 文档](https://pdfbox.apache.org/3.0/getting-started.html)
+
+### 成员4发布验收（1.0.0）
+
+- 实测环境：Windows 11、Eclipse Temurin 25.0.1+8、Maven 3.9.16、隔离 MySQL 8.0.46。`mvn clean package` 成功，17 个 JUnit 单测全部通过，输出可执行 WAR。MySQL 8.4 与 Redis 7.4 的实机联调由验收环境另行复跑；本次用 MySQL 8.0.46 做脚本/事务验证，用 Redis 不可达验证降级。
+- [成员4完整验收日志](verification/m4-acceptance.log)：519 项断言全部通过，覆盖快捐申请/审核/拒收/撤销、接收范围与幂等、PDF 失败按原号重试、下载鉴权与公开验真、跨社团台账与 XLSX 逐行一致、逐件离校混授与 7/3/1 提醒/到期复查/拒收通知/关闭停转、活动六接口与最后名额并发、统计总览/趋势/漏斗/导出/同日重算、市场价 180 天/5 笔门槛/异常排除重算、好评 168 小时边界与并发唯一加分。
+- [成员4 JSP/静态资源冒烟](verification/m4-ui-smoke.log)：真实 HTTP 会话确认学生/社团/管理员页面、数据看板、物品详情市场价面板、脚本/样式/ECharts 均返回 200。未进行真实浏览器点击回放，详见交接记录。
+- 日志头记录该次验收的 WAR SHA-256；验收脚本为 `verification/Member4Acceptance.py`，可直接对新建的一次性库和该 WAR 复跑。
 
 [验收日志与 WAR SHA-256](verification/acceptance.log)记录了实际命令、版本和结果。二维码组件版本取自 [ZXing 3.5.4 发布记录](https://github.com/zxing/zxing/releases/tag/zxing-3.5.4)。
 

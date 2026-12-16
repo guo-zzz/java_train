@@ -12,7 +12,7 @@
 
     <groupId>edu.csu</groupId>
     <artifactId>campus-loop</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>1.0.0</version>
     <packaging>war</packaging>
 
     <properties>

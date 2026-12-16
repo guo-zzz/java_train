@@ -29,6 +29,7 @@
                     <a class="nav-link ${page eq 'catalog' and not home ? 'active' : ''}" href="${ctx}/pages/items">物品广场</a>
                     <a class="nav-link ${activePage eq 'demand' ? 'active' : ''}" href="${ctx}/pages/modules/demand">求物广场</a>
                     <a class="nav-link ${activePage eq 'activity' ? 'active' : ''}" href="${ctx}/pages/modules/activity">校园活动</a>
+                    <a class="nav-link ${activePage eq 'donation' ? 'active' : ''}" href="${ctx}/pages/donation">闲置快捐</a>
                 </div>
                 <div class="navbar-nav nav-actions">
                     <a class="nav-link ${page eq 'messages' ? 'active' : ''}" href="${ctx}/pages/messages">

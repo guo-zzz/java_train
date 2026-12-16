@@ -1,0 +1,31 @@
+成员4 JSP / 静态资源服务端冒烟 | 2026-12-16 | WAR v1.0.0
+WAR SHA-256: A36A0DAD53A833F23F2C1B00F4CFD3EA76DC01C4C374D0B6A34DA21E0F34411F
+说明：真实 HTTP 会话访问角色页面，由 Tomcat/Jasper 实际编译并返回 HTML；未运行真实浏览器点击交互（本机 Playwright 浏览器启动受环境限制）。
+
+PASS guest / HTTP 200 text/html bytes 16270 marker 校园闲置互助流转平台
+PASS guest /pages/modules/activity HTTP 200 text/html bytes 7523 marker data-activity-root
+PASS guest /pages/items HTTP 200 text/html bytes 15925 marker None
+PASS m4_s1 /pages/donation HTTP 200 text/html bytes 8490 marker donation-apply-form
+PASS m4_s1 /pages/donation HTTP 200 text/html bytes 8490 marker data-donation
+PASS m4_s1 /pages/modules/activity HTTP 200 text/html bytes 8830 marker data-activity-root
+PASS m4_s1 /pages/modules/departure HTTP 200 text/html bytes 9751 marker 默认接收社团
+PASS m4_s1 /pages/modules/departure HTTP 200 text/html bytes 9751 marker data-departure
+PASS m4_club1 /pages/donation HTTP 200 text/html bytes 6622 marker data-donation
+PASS m4_club1 /pages/modules/activity HTTP 200 text/html bytes 11805 marker data-activity-root
+PASS m4_club1 /pages/ledger HTTP 200 text/html bytes 4610 marker data-export
+PASS m4_club1 /pages/modules/departure HTTP 200 text/html bytes 9813 marker data-departure
+PASS m4_admin /pages/donation HTTP 200 text/html bytes 6626 marker data-donation
+PASS m4_admin /pages/dashboard HTTP 200 text/html bytes 10896 marker data-metric="verifyRate"
+PASS m4_admin /pages/dashboard HTTP 200 text/html bytes 10896 marker id="category-chart"
+PASS m4_admin /pages/dashboard HTTP 200 text/html bytes 10896 marker id="funnel-chart"
+PASS m4_admin /pages/dashboard HTTP 200 text/html bytes 10896 marker data-stats-category-labels
+PASS m4_admin /pages/modules/activity HTTP 200 text/html bytes 11809 marker data-activity-root
+PASS m4_admin /pages/admin/config HTTP 200 text/html bytes 28722 marker 基础配置
+PASS detail+market HTTP 200 bytes 5201
+PASS asset /js/app.js HTTP 200 bytes 138213 marker donationPage
+PASS asset /js/app.js HTTP 200 bytes 138213 marker activityPage
+PASS asset /js/app.js HTTP 200 bytes 138213 marker marketRef
+PASS asset /js/app.js HTTP 200 bytes 138213 marker data-departure-authorized
+PASS asset /css/app.css HTTP 200 bytes 22011 marker departure-auth
+PASS asset /vendor/echarts/echarts.min.js HTTP 200 bytes 1117984 marker None
+UI_PAGE_SMOKE_PASS 26

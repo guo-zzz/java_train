@@ -100,7 +100,8 @@ async function run() {
         await result(publicPage.request, "/api/admin/stats/export", 1002);
         await result(publicPage.request, "/api/login", 1003, { data: { username: "ui_student", password } });
         await checkResponse(publicPage, "/pages/profile", '[data-access-code="1002"] a');
-        for (const key of ["demand", "activity"]) await checkResponse(publicPage, "/pages/modules/" + key, "[data-empty-state]");
+        await checkResponse(publicPage, "/pages/modules/demand", "[data-empty-state]");
+        await checkResponse(publicPage, "/pages/modules/activity", "[data-activity-root]");
 
         const ssr = await browser.newPage({ javaScriptEnabled: false });
         await checkResponse(ssr, "/pages/items?categoryId=1&pageSize=1&page=2", ".item-card h3");

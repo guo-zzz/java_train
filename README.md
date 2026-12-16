@@ -1,6 +1,6 @@
 # 校园闲置互助流转平台工程说明
 
-单 Maven 模块，交付物为 `target/campus-loop.war`。根包 `edu.csu.campusloop`。健康检查通过 Controller、Service 和 MyBatis Mapper XML 对 `campus_loop` 执行 `SELECT 1`。首页用于验证内嵌 Tomcat 中的 JSP 与 CSS。
+单 Maven 模块，当前版本 `1.0.0`，交付物为 `target/campus-loop.war`。根包 `edu.csu.campusloop`。健康检查通过 Controller、Service 和 MyBatis Mapper XML 对 `campus_loop` 执行 `SELECT 1`。首页用于验证内嵌 Tomcat 中的 JSP 与 CSS。
 
 ## 构建版本
 
@@ -75,9 +75,18 @@ Get-Content -Raw -Encoding UTF8 'D:/部署配置/account-seeds.sql',src/main/res
 
 设为 HTTPS 部署时，将 `SESSION_COOKIE_SECURE` 设为 `true`。启用调度时将 `CAMPUS_LOOP_JOBS_ENABLED` 设为 `true`，支持按任务覆盖 `campus-loop.jobs.*-cron`，值 `-` 暂停该项。任务按上海时区运行，每轮扫描上限由 `CAMPUS_LOOP_JOB_BATCH_SIZE` 配置，默认 100，最大 500。统计任务每日重算前两天，也可按指定日期重新聚合。
 
-离校转捐复核社团当前的接收范围。由社团确认范围后，在外置配置的 `campus-loop.jobs.departure-scopes.<clubId>` 录入 `scope-sha256`（当前 `club.accept_scope` 文本的 UTF-8 SHA-256）和 `category-ids`（允许的分类 ID，允许根分类时包含其有效子分类）。当前范围与配置不一致或缺少配置时，仍符合其他条件的已授权物品会标为不符合自动转捐条件并提醒捐赠人。
+直接快捐与离校到期转捐共用社团接收范围策略：由社团确认范围后，在外置配置的 `campus-loop.jobs.departure-scopes.<clubId>` 录入 `scope-sha256`（当前 `club.accept_scope` 文本的 UTF-8 SHA-256）和 `category-ids`（允许的分类 ID，允许根分类时包含其有效子分类）。`config/application-prod.example.yml` 已给出两个初始社团的示例值与范围说明。直接申请范围不符或缺少/过期配置返回 2025 且不占用物品；离校到期时仍符合其他条件的已授权物品会标为不符合自动转捐条件并提醒捐赠人。
 
 离校清单支持逐件指定接收社团，`departure_item.club_id` 为空时回退到清单的 `club_id`。V001/V002 存量库需先执行 V003 迁移。快捐申请、审核、收货和撤销按契约携带 `Idempotency-Key`；审核通过只推进到待收货，实际收货入库后才分配凭证号并进入异步出证。
+
+### 成员4交付：快捐、活动、统计与评价防刷
+
+- **快捐（F05）**：`GET /pages/donation` 为学生、社团、管理员提供同一申请页，按角色呈现申请、审核、拒收、收货入库、撤销与凭证下载。申请必须为本人可流转物品且符合社团接收范围，写接口幂等；拒收/撤销只释放本申请对物品的条件占用。实际收货登记 `received_by/received_at/warehouse_ref/certificate_no/certificate_token_hash`，PDF 失败置重试态并按原凭证号重试；下载鉴权，公开验真只返回 `valid` 与 `certificateNo`。台账导出仅管理员或本社团，可直接用审计和数据库逐行核对。
+- **换物集市与活动（F15）**：`GET /pages/modules/activity` 公开浏览活动列表/详情；管理员或所属社团可发布、编辑、结束；已认证学生报名并可关联本人一件在售无锁物品。API-058/059/060/061/081/082 全部可用；报名在事务内锁定活动行并用 `joined_count < quota` 条件更新裁决最后名额，`uk_activity_user` 兜底，重复报名 2015、满额 2014，Redis 不参与裁决。结束后 `participantCount` 为有效报名人数，`completeCount` 只统计关联物品经普通/寄售订单或三人组完成核销复核的真实成交，不把报名或仅捐赠入库算作成交。`campus-loop.jobs.activity-cron` 每小时自动结束已到期活动，可配置为 `-` 暂停。
+- **统计看板（F11）**：`/pages/dashboard` 使用 `/api/admin/stats/overview`、`trend`、`funnel`、`export` 展示 10 项指标、发布/完成趋势、分类与模式占比、四阶段转化漏斗和异常数据空态。口径：求物响应率=有效响应需求数/有效发布需求数；首次响应时长为 `response_seconds_sum/responded_count` 的平均秒数；预约完成率=预约后完成数/有效预约数；核销率=已完成流转数/(已完成流转数+确认违约数)；分母为 0 全部返回 `null`。趋势的分类/模式返回发布计数，前端计算占比；漏斗为同创建日期 cohort 的普通订单“发起流转→确认接单→进入面交→完成核销”。日表按上海日期重算两次计数一致，统计任务使用 READ_COMMITTED 避免 `INSERT…SELECT` 共享锁阻塞业务写入。
+- **市场价参考（E08）与异常排除（API-120）**：`GET /api/market/price?specKey=…&courseId=…&categoryId=…` 只采最近 180 天、同规格、已完成、正金额、未排除的寄售成交；少于 5 笔 `insufficient=true` 且价格/区间/时间全为 `null`，5 笔起返回均价、最低—最高区间、样本量与成交时间。结果按参数摘要缓存 10 分钟，Redis 不可用自动查 MySQL。`POST /api/admin/market/exclude` 由管理员标记异常单、记录理由与关键审计，同一事务按最新库值重算并返回；提交后失效所有可能包含该成交的缓存键。物品详情页展示同规格市场价参考。
+- **逐件离校授权（E03）**：`/pages/modules/departure` 每件物品可独立勾选“授权到期转捐”并选择接收社团，同时兼容旧版 `itemIds[] + authorized + clubId` 单值请求与 V003 迁移前按清单回退的旧数据。关闭清单会脱敏记录原因，释放未生成申请的明细占用，到期后不再转捐；拒收通知捐赠人本人并提示另行处理。
+- **评价与好评防刷（规则02）**：`POST /api/review/submit`（API-025）和 `GET /api/review/list`（API-026）补齐普通单/三人组履约评价。评价人、被评价方和三人组供给方均由服务端推导；`review` 与积分流水保存于同一事务，`credit:review:{reviewId}` 唯一。同一评价人→同一被评价人跨单统算，4—5 星距上次实际加分不足 168 小时仍保存但不加分，满 168 小时可再记 +3；未加分评价不产生流水、不重置窗口，反方向独立。好评提交时按用户 id 升序锁定参与双方 user 行后再插入评价与串行判窗，避免外键共享锁升级死锁。
 
 普通请求幂等记录保存 24 小时。核销首次成功快照使用内部 `API-034:verified` 标识，按订单号和参与者复用，保留至订单归档。
 
@@ -123,13 +132,15 @@ java --class-path "$probeClasses;$appClasses" FoundationSmoke
 
 ### JSP 浏览器验收
 
-构建 WAR 后从首页进入物品广场、发布闲置、消息和个人中心。管理员通过个人中心菜单进入数据看板，社团账号通过同一菜单进入捐赠台账。Bootstrap 5.3.8 和 ECharts 6.0.0 随 WAR 提供，可离线加载。求物、匿名会话、三人换物、离校清单和活动入口目前展示各自的页面骨架。
+构建 WAR 后从首页进入物品广场、发布闲置、消息和个人中心。管理员通过个人中心菜单进入数据看板，社团账号通过同一菜单进入捐赠台账。Bootstrap 5.3.8 和 ECharts 6.0.0 随 WAR 提供，可离线加载。成员4交付的“闲置快捐”页面、校园活动页面、逐件离校清单、数据看板（总览/趋势/分类与模式占比/漏斗）、物品详情市场价参考已接通真实接口；求物、匿名会话、三人换物入口仍为原通用页面骨架（非成员4范围）。
 
 [UiSmoke.cjs](verification/UiSmoke.cjs) 对打包后的 WAR 运行真实浏览器验收。使用新建的验收库执行 schema.sql 和 data.sql，再在同一 MySQL 连接设置部署生成的 `@qa_bcrypt` 并执行 [ui-fixtures.sql](verification/ui-fixtures.sql)。把 `src/main/resources/static/media/books.jpg` 复制到临时上传根的 `item/202612/123456789012345678901234567890ab.jpg`。
 
 运行 `node verification/UiSmoke.cjs`，通过环境提供 `CAMPUS_UI_QA_URL`（含部署上下文路径）、`CAMPUS_UI_QA_PASSWORD`、`CAMPUS_UI_QA_OUTPUT`、`CAMPUS_UI_QA_BROWSER` 和 `CAMPUS_UI_QA_BROWSER_EXE`。Playwright 可以通过 `PLAYWRIGHT_MODULE` 指向本机安装目录。分别指向 Chrome 和 Edge 可复用同一验收库。脚本操作验收消息状态和生成临时 Excel。
 
-[JSP 双浏览器验收记录](verification/ui-acceptance.log) · [实际构建与启动记录](verification/acceptance.log)
+[成员4完整验收记录](verification/m4-acceptance.log) · [成员4 JSP 冒烟](verification/m4-ui-smoke.log) · [验收脚本使用说明](docs/04-实现/04-07_成员4联调与交接记录_V1.0.md) · [历史基线验收](verification/acceptance.log)
+
+成员4验收脚本 [Member4Acceptance.py](verification/Member4Acceptance.py) 在隔离 MySQL 与可运行 WAR 上执行 **519 项断言全部通过**，覆盖 4.1—4.5、规则02和并发边界；[成员4 JSP 冒烟记录](verification/m4-ui-smoke.log)通过真实 HTTP 会话确认角色页面、静态脚本、样式与 ECharts 均 HTTP 200。环境、口径、未覆盖项与复跑方法见 [联调与交接记录](docs/04-实现/04-07_成员4联调与交接记录_V1.0.md)。
 
 ## 技术参考
 

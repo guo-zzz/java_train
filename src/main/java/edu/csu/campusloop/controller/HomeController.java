@@ -149,7 +149,7 @@ public class HomeController {
     @GetMapping("/pages/login")
     public String login(@RequestParam(defaultValue = "") String next, Model model) {
         model.addAttribute("campuses", pages.campuses());
-        if (next.matches("/pages/(publish|profile|messages|dashboard|ledger|admin/audit|admin/config|admin/report|admin/log|admin/account|items/[0-9]+|modules/(chat|swap|departure))")) {
+        if (next.matches("/pages/(publish|profile|messages|dashboard|ledger|donation|admin/audit|admin/config|admin/report|admin/log|admin/account|items/[0-9]+|modules/(chat|swap|departure|activity))")) {
             model.addAttribute("afterLogin", next);
         }
         return view(model, "login", "登录");
@@ -208,10 +208,19 @@ public class HomeController {
         return view(model, "messages", "消息中心");
     }
 
+    @GetMapping("/pages/donation")
+    public String donation(Model model) {
+        if (allowed(model, null, "/pages/donation")) {
+            model.addAttribute("clubs", pages.receivingClubs());
+        }
+        return view(model, "donation", "闲置快捐");
+    }
+
     @GetMapping("/pages/dashboard")
     public String dashboard(Model model) {
         if (allowed(model, Role.ADMIN, "/pages/dashboard")) {
             model.addAttribute("campuses", pages.campuses());
+            model.addAttribute("categories", pages.categories(false));
             dates(model);
         }
         return view(model, "dashboard", "数据看板");
@@ -315,6 +324,12 @@ public class HomeController {
             }
             model.addAttribute("activePage", key);
             return view(model, "departure", module.title());
+        }
+        if ("activity".equals(key)) {
+            // 校园活动公开可浏览；发布/编辑/结束/报名的角色限制由页面与接口分别处理。
+            model.addAttribute("campuses", pages.campuses());
+            model.addAttribute("activePage", key);
+            return view(model, "activity", module.title());
         }
         if (!module.privatePage() || allowed(model, null, "/pages/modules/" + key)) {
             model.addAttribute("moduleSummary", module.summary());

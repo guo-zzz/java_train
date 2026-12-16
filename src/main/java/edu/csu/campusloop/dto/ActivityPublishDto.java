@@ -14,6 +14,7 @@ public record ActivityPublishDto(
     @NotBlank @Size(max = 100) String location,
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") @NotNull LocalDateTime startAt,
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") @NotNull LocalDateTime endAt,
-    @NotNull @Positive Integer quota
+    @NotNull @Positive Integer quota,
+    @Size(max = 1000) String description
 ) {
 }

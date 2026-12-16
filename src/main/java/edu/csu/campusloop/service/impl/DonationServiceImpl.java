@@ -48,11 +48,13 @@ public class DonationServiceImpl implements DonationService {
     private final UserMapper users;
     private final DepartureItemMapper departureItems;
     private final ItemStateService itemStates;
+    private final ClubScopePolicy scopePolicy;
     private final OwnershipGuard ownership;
     private final NotifyOutboxService outbox;
 
     public DonationServiceImpl(DonationMapper donations, ItemMapper items, ClubMapper clubs, UserMapper users,
                                DepartureItemMapper departureItems, ItemStateService itemStates,
+                               ClubScopePolicy scopePolicy,
                                OwnershipGuard ownership, NotifyOutboxService outbox) {
         this.donations = donations;
         this.items = items;
@@ -60,6 +62,7 @@ public class DonationServiceImpl implements DonationService {
         this.users = users;
         this.departureItems = departureItems;
         this.itemStates = itemStates;
+        this.scopePolicy = scopePolicy;
         this.ownership = ownership;
         this.outbox = outbox;
     }
@@ -78,6 +81,8 @@ public class DonationServiceImpl implements DonationService {
         var club = clubs.findById(input.clubId());
         BizException.isTrue(club != null, ResultCode.NOT_FOUND);
         BizException.isTrue(club.status == Statuses.Club.RECEIVING.code(), ResultCode.CLUB_UNAVAILABLE);
+        // 接收范围与社团当前说明、启用的分类策略逐项核对；配置缺失或说明已变更时不得受理。
+        scopePolicy.requireAccepts(club, item.categoryId);
 
         var donation = new Donation();
         donation.itemId = item.id;
@@ -153,9 +158,12 @@ public class DonationServiceImpl implements DonationService {
                         Statuses.DepartureItem.DONATION_REJECTED.code()) == 1, ResultCode.INVALID_STATE);
             }
             after = Statuses.Donation.REJECTED.code();
+            boolean fromDeparture = donation.departureItemId != null;
             outbox.enqueue("donation:reject:" + donation.id + ":" + donation.donorId, donation.donorId,
-                    "audit", "donation", donation.id,
-                    new NotifyOutboxService.Payload("快捐申请被拒收", "快捐申请未通过审核，物品已恢复，请另行处理。"));
+                    fromDeparture ? "departure" : "audit", "donation", donation.id,
+                    new NotifyOutboxService.Payload(fromDeparture ? "离校转捐被拒收，请本人另行处理" : "快捐申请被拒收",
+                            fromDeparture ? "离校清单中的物品未通过社团审核，已解除转捐占用，请本人查看清单并另行处理。"
+                                    : "快捐申请未通过审核，物品已恢复，请另行处理。"));
         }
         AuditContext.change(donation.id, before, after, null);
         return Result.ok(new DonationAuditView(donation.id, after, remark));

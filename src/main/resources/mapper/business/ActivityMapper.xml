@@ -28,6 +28,11 @@
         SELECT <include refid="columns"/> FROM `activity`
         WHERE id = #{id} AND is_deleted = 0
     </select>
+    <select id="findForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM `activity`
+        WHERE id = #{id} AND is_deleted = 0
+        FOR UPDATE
+    </select>
     <insert id="insert" parameterType="edu.csu.campusloop.entity.Activity" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO `activity` SET
         <trim suffixOverrides=",">
@@ -44,4 +49,41 @@
             `description` = #{description},
         </trim>
     </insert>
+    <update id="updateBasic" parameterType="edu.csu.campusloop.entity.Activity">
+        UPDATE `activity` SET
+            `title` = #{title},
+            `location` = #{location},
+            `start_at` = #{startAt},
+            `end_at` = #{endAt},
+            `quota` = #{quota},
+            `description` = #{description}
+        WHERE id = #{id} AND is_deleted = 0 AND status IN (0, 1) AND joined_count &lt;= #{quota}
+    </update>
+    <update id="claimSeat">
+        UPDATE `activity`
+        SET `joined_count` = `joined_count` + 1
+        WHERE id = #{id} AND status = 1 AND `joined_count` &lt; `quota` AND `end_at` &gt; #{now}
+          AND is_deleted = 0
+    </update>
+    <update id="finish">
+        UPDATE `activity` SET `status` = 3
+        WHERE id = #{id} AND is_deleted = 0 AND status IN (0, 1, 2)
+    </update>
+    <update id="finishExpired">
+        UPDATE `activity` SET `status` = 3
+        WHERE is_deleted = 0 AND status IN (0, 1, 2) AND end_at &lt;= #{now}
+        ORDER BY end_at, id LIMIT #{limit}
+    </update>
+    <sql id="listFilters">
+        WHERE is_deleted = 0
+        <if test="campus != null">AND campus = #{campus}</if>
+        <if test="status != null">AND status = #{status}</if>
+    </sql>
+    <select id="countList" resultType="long">
+        SELECT COUNT(1) FROM `activity` <include refid="listFilters"/>
+    </select>
+    <select id="findList" resultMap="row">
+        SELECT <include refid="columns"/> FROM `activity` <include refid="listFilters"/>
+        ORDER BY created_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
 </mapper>

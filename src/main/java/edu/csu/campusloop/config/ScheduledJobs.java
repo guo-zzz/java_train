@@ -90,6 +90,11 @@ public class ScheduledJobs {
         });
     }
 
+    @Scheduled(cron = "${campus-loop.jobs.activity-cron:0 * * * * *}", zone = ZONE)
+    public void expireActivities() {
+        gate.run("activity-expiry", () -> business.finishExpiredActivities(TimeUtil.now(), settings.limit()));
+    }
+
     @Scheduled(cron = "${campus-loop.jobs.certificate-cron:45 * * * * *}", zone = ZONE)
     public void donationCertificates() {
         gate.run("donation-certificates", () ->

@@ -31,7 +31,7 @@ public class SchedulerGate {
                 gate.release(name);
             }
         } catch (RuntimeException failure) {
-            LOG.warn("Scheduled job {} failed: {}", job, failure.getClass().getSimpleName());
+            LOG.warn("Scheduled job {} failed: {}", job, failure.getClass().getSimpleName(), failure);
             return false;
         }
     }

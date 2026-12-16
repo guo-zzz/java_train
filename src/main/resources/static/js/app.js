@@ -1482,37 +1482,97 @@
         const modeLabels = { exchange: "以物换物", consign: "低价寄售" };
         const numberFormat = new Intl.NumberFormat("zh-CN");
         const color = ["#0e7863", "#85b69f"];
+        const palette = ["#0e7863", "#85b69f", "#3d8f7d", "#b7d8c8", "#6aaea0", "#2f6f63", "#d9ab5a", "#8fb7a9"];
         const charts = document.querySelector("[data-charts]");
         const empty = document.querySelector("[data-stats-empty]");
         const status = document.querySelector("[data-stats-status]");
         const trendPanel = document.querySelector("#trend-chart");
         const modePanel = document.querySelector("#mode-chart");
+        const categoryPanel = document.querySelector("#category-chart");
+        const funnelPanel = document.querySelector("#funnel-chart");
+        const noMode = document.querySelector("[data-no-distribution]");
+        const noCategory = document.querySelector("[data-no-category-distribution]");
+        const noFunnel = document.querySelector("[data-no-funnel]");
+        const categoryLabels = new Map(Array.from(
+            document.querySelector("[data-stats-category-labels]")?.options || [],
+            option => [option.value, option.textContent.trim()]));
         let trendChart;
         let modeChart;
+        let categoryChart;
+        let funnelChart;
         let pending;
 
-        function render(points) {
-            const totals = Object.fromEntries(Object.keys(aggregation).map(key => [key, 0]));
+        function setMetric(key, text) {
+            const target = document.querySelector('[data-metric="' + key + '"]');
+            if (target) target.textContent = text;
+        }
+
+        function ratioText(value) {
+            if (value === null || value === undefined || value === "") return "暂无数据";
+            const number = Number(value);
+            return Number.isFinite(number) ? (number * 100).toFixed(2) + "%" : "暂无数据";
+        }
+
+        function secondsText(value) {
+            if (value === null || value === undefined || value === "") return "暂无数据";
+            const total = Number(value);
+            if (!Number.isFinite(total)) return "暂无数据";
+            if (total < 60) return Math.round(total) + " 秒";
+            if (total < 3600) return Math.floor(total / 60) + " 分 " + Math.round(total % 60) + " 秒";
+            return Math.floor(total / 3600) + " 小时 " + Math.round((total % 3600) / 60) + " 分";
+        }
+
+        function renderOverview(overview) {
+            const data = overview || {};
+            const counts = {
+                publish: data.publishCount, complete: data.completeCount, donation: data.donationCount,
+                breach: data.breachCount, demand: data.demandCount, responded: data.respondedCount
+            };
+            for (const [key, value] of Object.entries(counts)) setMetric(key, numberFormat.format(Number(value) || 0));
+            for (const key of ["responseRate", "appointmentCompleteRate", "verifyRate"]) setMetric(key, ratioText(data[key]));
+            setMetric("firstResponseSeconds", secondsText(data.firstResponseSeconds));
+        }
+
+        function clearChart(chart) {
+            if (chart) chart.clear();
+        }
+
+        function render(overview, points, funnel) {
             const daily = new Map();
             const modes = new Map();
-            for (const point of points) {
+            const categories = new Map();
+            for (const point of points || []) {
                 const value = Number(point.value);
-                if (point.dimension === "total" && Object.hasOwn(totals, point.dimensionKey)) {
-                    totals[point.dimensionKey] += value;
+                if (!Number.isFinite(value)) continue;
+                if (point.dimension === "total") {
                     if (!daily.has(point.date)) daily.set(point.date, {});
-                    daily.get(point.date)[point.dimensionKey] = value;
-                }
-                if (point.dimension === "mode" && Object.hasOwn(modeLabels, point.dimensionKey)) {
+                    if (point.dimensionKey === "publish" || point.dimensionKey === "complete") {
+                        daily.get(point.date)[point.dimensionKey] = value;
+                    }
+                } else if (point.dimension === "mode" && Object.hasOwn(modeLabels, point.dimensionKey)) {
                     modes.set(point.dimensionKey, (modes.get(point.dimensionKey) || 0) + value);
+                } else if (point.dimension === "category") {
+                    const key = String(point.dimensionKey);
+                    categories.set(key, (categories.get(key) || 0) + value);
                 }
             }
-            for (const [key, label] of Object.entries(totals)) {
-                document.querySelector('[data-metric="' + key + '"]').textContent = daily.size ? numberFormat.format(label) : "—";
-            }
+            renderOverview(overview);
+            status.textContent = daily.size ? "已更新 " + daily.size + " 天的数据" : "暂无统计";
             empty.hidden = daily.size > 0;
             charts.hidden = daily.size === 0;
-            status.textContent = daily.size ? "已更新 " + daily.size + " 天的数据" : "暂无统计";
-            if (!daily.size) return;
+            if (!daily.size) {
+                clearChart(trendChart);
+                clearChart(modeChart);
+                clearChart(categoryChart);
+                clearChart(funnelChart);
+                modePanel.hidden = true;
+                categoryPanel.hidden = true;
+                funnelPanel.hidden = true;
+                noMode.hidden = true;
+                noCategory.hidden = true;
+                noFunnel.hidden = true;
+                return;
+            }
 
             const dates = Array.from(daily.keys()).sort();
             trendChart ??= echarts.init(trendPanel);
@@ -1526,22 +1586,68 @@
                 series: ["publish", "complete"].map(key => ({
                     name: aggregation[key], type: "bar", barMaxWidth: 30, data: dates.map(date => daily.get(date)[key] || 0)
                 }))
-            });
+            }, true);
             trendChart.resize();
 
             const distribution = Array.from(modes).filter(([, value]) => value > 0)
                 .map(([key, value]) => ({ name: modeLabels[key], value }));
             modePanel.hidden = !distribution.length;
-            document.querySelector("[data-no-distribution]").hidden = distribution.length > 0;
-            if (!distribution.length) return;
-            modeChart ??= echarts.init(modePanel);
-            modeChart.setOption({
-                color, animationDuration: 300, aria: { enabled: true },
-                tooltip: { trigger: "item", renderMode: "richText" },
-                legend: { bottom: 0 },
-                series: [{ type: "pie", radius: ["44%", "72%"], center: ["50%", "45%"], label: { show: false }, data: distribution }]
-            });
-            modeChart.resize();
+            noMode.hidden = distribution.length > 0;
+            if (distribution.length) {
+                modeChart ??= echarts.init(modePanel);
+                modeChart.setOption({
+                    color, animationDuration: 300, aria: { enabled: true },
+                    tooltip: { trigger: "item", renderMode: "richText" },
+                    legend: { bottom: 0 },
+                    series: [{ type: "pie", radius: ["44%", "72%"], center: ["50%", "45%"], label: { show: false }, data: distribution }]
+                }, true);
+                modeChart.resize();
+            } else {
+                clearChart(modeChart);
+            }
+
+            const categoryDistribution = Array.from(categories).filter(([, value]) => value > 0)
+                .sort((left, right) => right[1] - left[1])
+                .map(([key, value]) => ({ name: categoryLabels.get(key) || ("分类#" + key), value }));
+            categoryPanel.hidden = !categoryDistribution.length;
+            noCategory.hidden = categoryDistribution.length > 0;
+            if (categoryDistribution.length) {
+                categoryChart ??= echarts.init(categoryPanel);
+                categoryChart.setOption({
+                    color: palette, animationDuration: 300, aria: { enabled: true },
+                    tooltip: { trigger: "item", renderMode: "richText" },
+                    legend: { type: "scroll", bottom: 0 },
+                    series: [{ type: "pie", radius: ["40%", "68%"], center: ["50%", "44%"], label: { show: false }, data: categoryDistribution }]
+                }, true);
+                categoryChart.resize();
+            } else {
+                clearChart(categoryChart);
+            }
+
+            const stages = (funnel || []).map(point => ({
+                name: point.stage || "未命名阶段", value: Number(point.count) || 0
+            }));
+            const hasFunnel = stages.some(stage => stage.value > 0);
+            funnelPanel.hidden = !hasFunnel;
+            noFunnel.hidden = hasFunnel;
+            if (hasFunnel) {
+                funnelChart ??= echarts.init(funnelPanel);
+                funnelChart.setOption({
+                    color: ["#0e7863"], animationDuration: 300, aria: { enabled: true },
+                    tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, renderMode: "richText" },
+                    grid: { top: 14, left: 12, right: 48, bottom: 12, containLabel: true },
+                    xAxis: { type: "value", minInterval: 1 },
+                    yAxis: { type: "category", inverse: true, data: stages.map(stage => stage.name), axisLabel: { interval: 0 } },
+                    series: [{
+                        name: "流转单数", type: "bar", barMaxWidth: 26,
+                        data: stages.map(stage => stage.value),
+                        label: { show: true, position: "right" }
+                    }]
+                }, true);
+                funnelChart.resize();
+            } else {
+                clearChart(funnelChart);
+            }
         }
 
         async function refreshStats() {
@@ -1550,8 +1656,13 @@
             pending = current;
             stats.setAttribute("aria-busy", "true");
             try {
-                const points = await api("/api/admin/stats/trend?" + parameters(stats), { signal: current.signal });
-                if (pending === current) render(points);
+                const query = parameters(stats);
+                const [overview, points, funnel] = await Promise.all([
+                    api("/api/admin/stats/overview?" + query, { signal: current.signal }),
+                    api("/api/admin/stats/trend?" + query, { signal: current.signal }),
+                    api("/api/admin/stats/funnel?" + query, { signal: current.signal })
+                ]);
+                if (pending === current) render(overview, points, funnel);
             } catch (error) {
                 showError(error);
             } finally {
@@ -1560,11 +1671,16 @@
         }
 
         const responsiveCharts = new ResizeObserver(() => {
-            if (!charts.hidden) trendChart?.resize();
-            if (!charts.hidden && !modePanel.hidden) modeChart?.resize();
+            if (charts.hidden) return;
+            trendChart?.resize();
+            if (!modePanel.hidden) modeChart?.resize();
+            if (!categoryPanel.hidden) categoryChart?.resize();
+            if (!funnelPanel.hidden) funnelChart?.resize();
         });
         responsiveCharts.observe(trendPanel);
         responsiveCharts.observe(modePanel);
+        responsiveCharts.observe(categoryPanel);
+        responsiveCharts.observe(funnelPanel);
         stats.addEventListener("submit", event => {
             event.preventDefault();
             if (datesValid(stats)) refreshStats();
@@ -1583,7 +1699,6 @@
         const nameField = form.elements.namedItem("name");
         const deadlineField = form.elements.namedItem("deadline");
         const clubField = form.elements.namedItem("clubId");
-        const authorizedField = form.elements.namedItem("authorized");
         const picker = departure.querySelector("[data-departure-items]");
         const pickerEmpty = departure.querySelector("[data-departure-items-empty]");
         const listSection = departure.querySelector("[data-departure-list]");
@@ -1602,7 +1717,9 @@
         const campusLabels = new Map(Array.from(
             departure.querySelector("[data-departure-campus-labels]")?.options || [],
             option => [option.value, option.textContent.trim()]));
+        const clubOptions = Array.from(clubField.options).filter(option => option.value !== "");
         let available = [];
+        let entries = [];
         let detailListId = null;
 
         function stamp(value) {
@@ -1621,31 +1738,97 @@
             return text.replace("T", " ");
         }
 
-        function renderPicker(selected) {
-            const checked = selected || new Set(Array.from(picker.querySelectorAll("input:checked"), box => box.value));
-            picker.replaceChildren(...available.map(item => {
-                const label = node("label", "departure-option");
-                const box = node("input", "form-check-input");
-                box.type = "checkbox";
-                box.name = "itemIds";
-                box.value = String(item.itemId);
-                box.checked = checked.has(String(item.itemId));
-                const text = node("span", "departure-option-text");
-                text.append(node("strong", "", item.title));
-                const price = item.tradeMode === "consign" ? "¥" + item.price : "以物换物";
-                const campus = campusLabels.get(item.campus) || "";
-                text.append(node("small", "departure-option-meta", campus ? price + " · " + campus : price));
-                label.append(box, text);
-                return label;
+        function itemMeta(item) {
+            const price = item.tradeMode === "consign" ? "¥" + item.price : "以物换物";
+            const campus = campusLabels.get(item.campus) || "";
+            return campus ? price + " · " + campus : price;
+        }
+
+        function freshEntry(item) {
+            return {
+                itemId: item.itemId, title: item.title, meta: itemMeta(item),
+                fixed: false, selected: false, authorized: false, clubId: "", clubName: "", lockedAuth: false
+            };
+        }
+
+        function renderPicker() {
+            picker.replaceChildren(...entries.map(entry => {
+                const card = node("div", "departure-option");
+                card.dataset.departureOption = "";
+                card.dataset.itemId = String(entry.itemId);
+                if (entry.selected) card.classList.add("is-selected");
+                const main = node("div", "departure-option-main");
+                if (entry.fixed) {
+                    main.append(node("span", "departure-option-fixed", "已包含"));
+                    const text = node("div", "departure-option-text");
+                    text.append(node("strong", "", entry.title));
+                    text.append(node("small", "departure-option-meta", entry.meta + " · 不可移除"));
+                    main.append(text);
+                } else {
+                    const box = node("input", "form-check-input");
+                    box.type = "checkbox";
+                    box.name = "itemIds";
+                    box.value = String(entry.itemId);
+                    box.id = "dep-item-" + entry.itemId;
+                    box.checked = entry.selected;
+                    box.dataset.departureSelect = "";
+                    const label = node("label", "departure-option-label");
+                    label.htmlFor = box.id;
+                    label.append(node("strong", "", entry.title));
+                    label.append(node("small", "departure-option-meta", entry.meta));
+                    main.append(box, label);
+                }
+                const auth = node("div", "departure-auth");
+                const authToggle = node("label", "departure-auth-toggle");
+                const authBox = node("input", "form-check-input");
+                authBox.type = "checkbox";
+                authBox.checked = !!entry.authorized;
+                authBox.disabled = !!entry.lockedAuth;
+                authBox.dataset.departureAuthorized = "";
+                authBox.setAttribute("aria-label", "授权到期转捐：" + entry.title);
+                authToggle.append(authBox, node("span", "", "授权到期转捐"));
+                auth.append(authToggle);
+                const clubSelect = node("select", "form-select form-select-sm");
+                clubSelect.dataset.departureItemClub = "";
+                clubSelect.setAttribute("aria-label", "接收社团：" + entry.title);
+                clubSelect.disabled = !!entry.lockedAuth;
+                const defaultOption = node("option", "", "使用默认社团");
+                defaultOption.value = "";
+                clubSelect.append(defaultOption);
+                for (const clubOption of clubOptions) {
+                    const copy = node("option", "", clubOption.textContent.trim());
+                    copy.value = clubOption.value;
+                    clubSelect.append(copy);
+                }
+                if (entry.clubId && !Array.from(clubSelect.options).some(option => option.value === entry.clubId)) {
+                    const historical = node("option", "", entry.clubName || ("社团#" + entry.clubId));
+                    historical.value = entry.clubId;
+                    clubSelect.append(historical);
+                }
+                clubSelect.value = entry.clubId || "";
+                auth.append(clubSelect);
+                card.append(main, auth);
+                return card;
             }));
+            pickerEmpty.hidden = entries.length > 0;
         }
 
         async function loadAvailable() {
             try {
                 const page = await api("/api/item/my?status=1&page=1&pageSize=100");
-                available = page.list;
-                pickerEmpty.hidden = available.length > 0;
-                renderPicker(null);
+                available = page.list || [];
+                if (!listIdField.value) {
+                    entries = available.map(freshEntry);
+                } else {
+                    const known = new Set(entries.map(entry => String(entry.itemId)));
+                    for (const item of available) {
+                        if (!known.has(String(item.itemId))) {
+                            entries.push(freshEntry(item));
+                            known.add(String(item.itemId));
+                        }
+                    }
+                }
+                renderPicker();
             } catch (error) {
                 showError(error);
             }
@@ -1701,7 +1884,8 @@
                 cell.append(node("span", "", "物品已删除"));
             }
             tr.append(cell, node("td", "", itemStates[entry.status] || "未知"),
-                node("td", "", entry.authorized ? "已授权" : "未授权"));
+                node("td", "", entry.authorized ? "已授权" : "未授权"),
+                node("td", "", entry.clubName || "未指定"));
             return tr;
         }
 
@@ -1715,6 +1899,7 @@
                     + " · 共 " + view.itemCount + " 件，其中 " + view.authorizedCount + " 件已授权转捐";
                 detailItems.replaceChildren(...view.items.map(detailRow));
                 closeButton.hidden = view.status !== 0;
+                closeButton.disabled = view.status !== 0;
                 detail.scrollIntoView({ behavior: "smooth", block: "nearest" });
             } catch (error) {
                 showError(error);
@@ -1727,7 +1912,41 @@
             form.classList.remove("was-validated");
             formTitle.textContent = "新建清单";
             resetButton.hidden = true;
-            renderPicker(new Set());
+            entries = available.map(freshEntry);
+            renderPicker();
+        }
+
+        function editEntries(view) {
+            const result = [];
+            const known = new Set();
+            const availableById = new Map(available.map(item => [String(item.itemId), item]));
+            for (const detail of view.items || []) {
+                const item = detail.item;
+                const itemId = item ? Number(item.itemId) : Number(detail.id);
+                const key = String(itemId);
+                if (known.has(key)) continue;
+                known.add(key);
+                const match = item ? availableById.get(String(item.itemId)) : null;
+                const editable = detail.status === 0 && !!match;
+                result.push({
+                    itemId,
+                    title: item ? item.title : "物品#" + itemId,
+                    meta: item ? itemMeta(item) : "历史明细",
+                    fixed: !match || detail.status !== 0,
+                    selected: true,
+                    authorized: !!detail.authorized,
+                    clubId: detail.clubId ? String(detail.clubId) : "",
+                    clubName: detail.clubName || "",
+                    lockedAuth: !editable
+                });
+            }
+            for (const item of available) {
+                if (!known.has(String(item.itemId))) {
+                    result.push(freshEntry(item));
+                    known.add(String(item.itemId));
+                }
+            }
+            return result;
         }
 
         async function startEdit(listId) {
@@ -1741,30 +1960,55 @@
                 nameField.value = view.name || "";
                 deadlineField.value = deadlineValue(view.deadline);
                 clubField.value = view.clubId ? String(view.clubId) : "";
-                authorizedField.checked = view.authorizedCount > 0;
-                const selected = new Set(view.items.filter(entry => entry.item).map(entry => String(entry.item.itemId)));
-                renderPicker(selected);
+                entries = editEntries(view);
+                renderPicker();
+                form.classList.remove("was-validated");
                 formTitle.textContent = "编辑清单 #" + view.listId;
                 resetButton.hidden = false;
                 form.scrollIntoView({ behavior: "smooth", block: "start" });
-                nameField.focus();
+                nameField.focus({ preventScroll: true });
             } catch (error) {
                 showError(error);
             }
         }
 
+        picker.addEventListener("change", event => {
+            const optionElement = event.target.closest("[data-departure-option]");
+            if (!optionElement) return;
+            const entry = entries.find(candidate => String(candidate.itemId) === optionElement.dataset.itemId);
+            if (!entry) return;
+            if (event.target.matches("[data-departure-select]")) {
+                entry.selected = event.target.checked;
+                optionElement.classList.toggle("is-selected", entry.selected);
+            } else if (event.target.matches("[data-departure-authorized]")) {
+                entry.authorized = event.target.checked;
+            } else if (event.target.matches("[data-departure-item-club]")) {
+                entry.clubId = event.target.value;
+            }
+        });
+
         form.addEventListener("submit", event => {
             event.preventDefault();
             if (!valid(form)) return;
-            if (authorizedField.checked && !clubField.value) {
-                toast("授权到期自动转捐时，必须先选择接收社团。");
-                clubField.focus();
+            const items = [];
+            for (const entry of entries) {
+                if (!entry.selected) continue;
+                const item = { itemId: Number(entry.itemId), authorized: !!entry.authorized };
+                if (entry.clubId) item.clubId = Number(entry.clubId);
+                items.push(item);
+            }
+            if (items.length === 0) {
+                toast("至少选择一件在售物品。");
+                picker.querySelector("[data-departure-select]")?.focus();
                 return;
             }
-            const itemIds = Array.from(form.querySelectorAll('input[name="itemIds"]:checked'), box => Number(box.value));
-            if (itemIds.length === 0) {
-                toast("至少选择一件在售物品。");
-                picker.querySelector("input")?.focus();
+            const missingClub = entries.find(entry => entry.selected && entry.authorized
+                && !entry.clubId && !clubField.value);
+            if (missingClub) {
+                toast("授权到期转捐时，请为每件物品选择接收社团或设置默认社团。");
+                const select = picker.querySelector('[data-item-id="' + missingClub.itemId + '"] [data-departure-item-club]');
+                if (select && !select.disabled) select.focus();
+                else clubField.focus();
                 return;
             }
             if (new Date(deadlineField.value).getTime() <= Date.now()) {
@@ -1775,8 +2019,7 @@
             const body = {
                 name: nameField.value.trim(),
                 deadline: payloadDeadline(deadlineField.value),
-                itemIds,
-                authorized: authorizedField.checked
+                items
             };
             if (listIdField.value) body.listId = Number(listIdField.value);
             if (clubField.value) body.clubId = Number(clubField.value);
@@ -1794,18 +2037,18 @@
         resetButton.addEventListener("click", resetForm);
 
         listSection.addEventListener("click", event => {
-            const open = event.target.closest("[data-departure-open]");
+            const open = ordinaryClick(event, "[data-departure-open]");
             if (open) {
                 event.preventDefault();
                 openDetail(open.dataset.departureOpen);
                 return;
             }
-            const edit = event.target.closest("[data-departure-edit]");
+            const edit = ordinaryClick(event, "[data-departure-edit]");
             if (edit) {
                 startEdit(edit.dataset.departureEdit);
                 return;
             }
-            const page = event.target.closest("[data-pager] a[data-page]");
+            const page = ordinaryClick(event, "[data-pager] a[data-page]");
             if (page) {
                 event.preventDefault();
                 loadList(Number(page.dataset.page));
@@ -1815,7 +2058,7 @@
         statusFilter.addEventListener("change", () => loadList(1));
 
         closeButton.addEventListener("click", () => {
-            if (!detailListId) return;
+            if (!detailListId || closeButton.disabled) return;
             withButton(closeButton, async () => {
                 await api("/api/departure/close", { method: "POST", body: { listId: detailListId }, operation: "departure-close" });
                 toast("清单已关闭，未生成申请的明细不再占用物品。", "success");
@@ -1826,5 +2069,696 @@
 
         loadAvailable();
         loadList();
+    }
+
+    const marketRef = document.querySelector("[data-market-reference]");
+    if (marketRef) {
+        const body = marketRef.querySelector("[data-market-body]");
+        const query = new URLSearchParams();
+        if (marketRef.dataset.specKey) query.set("specKey", marketRef.dataset.specKey);
+        if (marketRef.dataset.courseId) query.set("courseId", marketRef.dataset.courseId);
+        if (marketRef.dataset.categoryId) query.set("categoryId", marketRef.dataset.categoryId);
+        const marketTime = value => value ? String(value).replace("T", " ") : "—";
+        (async () => {
+            try {
+                const view = await api("/api/market/price?" + query);
+                const size = view && view.sampleSize != null ? Number(view.sampleSize) : 0;
+                body.replaceChildren();
+                if (!view || view.insufficient === true || !(size >= 5)) {
+                    body.append(node("p", "form-hint market-insufficient",
+                        "样本不足：近 180 天有效成交 " + (Number.isFinite(size) ? size : 0)
+                        + " 笔，至少需要 5 笔；当前不展示均价、区间和样本时间。"));
+                    return;
+                }
+                if (view.mean == null || view.min == null || view.max == null) {
+                    body.append(node("p", "form-hint", "成交参考数据暂不完整，请稍后重试。"));
+                    return;
+                }
+                const facts = node("dl", "item-facts market-facts");
+                facts.append(node("dt", "", "均价"), node("dd", "market-price", "¥" + Number(view.mean).toFixed(2)));
+                facts.append(node("dt", "", "最低–最高区间"),
+                    node("dd", "", "¥" + Number(view.min).toFixed(2) + " – ¥" + Number(view.max).toFixed(2)));
+                facts.append(node("dt", "", "有效样本量"), node("dd", "", size + " 笔"));
+                facts.append(node("dt", "", "成交时间"),
+                    node("dd", "", marketTime(view.startAt) + " 至 " + marketTime(view.endAt)));
+                body.append(facts);
+            } catch (error) {
+                body.textContent = "成交参考暂时不可用，请稍后重试。";
+                showError(error);
+            }
+        })();
+    }
+
+    const donationPage = document.querySelector("[data-donation]");
+    if (donationPage) {
+        const role = donationPage.dataset.role || "";
+        const listPanel = donationPage.querySelector("[data-donation-list]");
+        const rows = donationPage.querySelector("[data-donation-rows]");
+        const table = donationPage.querySelector("[data-donation-table]");
+        const empty = donationPage.querySelector("[data-donation-empty]");
+        const total = donationPage.querySelector("[data-donation-total]");
+        const statusFilter = donationPage.querySelector("[data-donation-status]");
+        const applyForm = document.querySelector("#donation-apply-form");
+        const applySubmit = applyForm?.querySelector("[data-donation-submit]");
+        const itemSelect = applyForm?.elements.namedItem("itemId");
+        const clubSelect = applyForm?.elements.namedItem("clubId");
+        const itemsHint = applyForm?.querySelector("[data-donation-items-hint]");
+        const statusLabels = { 0: "待审核", 1: "待收货", 2: "已入库", 3: "已拒收", 4: "已撤销" };
+        const statusClasses = {
+            0: "dict-status is-pending", 1: "dict-status is-doing", 2: "dict-status",
+            3: "dict-status is-fail", 4: "dict-status is-off"
+        };
+        const certificateLabels = { 0: "未到出证", 1: "生成中", 2: "可下载", 3: "生成失败（系统自动重试）" };
+        let pageNumber = 1;
+
+        function donationTime(value) {
+            return value ? String(value).replace("T", " ") : "—";
+        }
+
+        function syncApplyButton() {
+            if (applySubmit) applySubmit.disabled = !itemSelect || itemSelect.options.length <= 1;
+        }
+
+        async function loadAvailableItems() {
+            if (!applyForm) return;
+            const previous = itemSelect.value;
+            const placeholder = node("option", "", "请选择我的在售物品");
+            placeholder.value = "";
+            itemSelect.replaceChildren(placeholder);
+            itemsHint.hidden = false;
+            itemsHint.textContent = "正在加载我的在售物品…";
+            syncApplyButton();
+            try {
+                const page = await api("/api/item/my?status=1&page=1&pageSize=100");
+                const list = page.list || [];
+                for (const item of list) {
+                    const option = node("option", "", item.title);
+                    option.value = String(item.itemId);
+                    itemSelect.append(option);
+                }
+                if (previous && list.some(item => String(item.itemId) === previous)) itemSelect.value = previous;
+                if (list.length === 0) {
+                    itemsHint.textContent = "你当前没有在售物品，请先发布并通过审核后再来申请。";
+                } else {
+                    itemsHint.hidden = true;
+                }
+            } catch (error) {
+                itemsHint.textContent = "我的在售物品加载失败，请稍后重试。";
+                showError(error);
+            } finally {
+                syncApplyButton();
+            }
+        }
+
+        function donationAction(label, property, id) {
+            const button = node("button", "btn btn-link btn-sm", label);
+            button.type = "button";
+            button.dataset[property] = String(id);
+            return button;
+        }
+
+        function donationRow(row) {
+            const tr = node("tr");
+            tr.dataset.donationRow = String(row.donationId);
+            const itemCell = node("td");
+            const link = node("a", "", row.itemTitle || ("物品 #" + row.itemId));
+            link.href = context + "/pages/items/" + encodeURIComponent(row.itemId);
+            itemCell.append(link);
+            const clubCell = node("td", "", row.clubName || "—");
+            const statusCell = node("td");
+            statusCell.append(node("span", statusClasses[row.status] || "dict-status is-off", statusLabels[row.status] || "未知"));
+            const certificateCell = node("td", "", certificateLabels[row.certificateStatus] ?? "—");
+            const receivedCell = node("td", "cell-nowrap", donationTime(row.receivedAt));
+            const actions = node("td", "row-actions");
+            if (row.status === 0 && (role === "club" || role === "admin")) {
+                actions.append(donationAction("通过", "donationPass", row.donationId),
+                    donationAction("拒收", "donationReject", row.donationId));
+            }
+            if ((row.status === 0 || row.status === 1) && (role === "student" || role === "admin")) {
+                actions.append(donationAction("撤销", "donationCancel", row.donationId));
+            }
+            if (row.status === 1 && (role === "club" || role === "admin")) {
+                actions.append(donationAction("登记入库", "donationReceive", row.donationId));
+            }
+            if (row.status === 2 && row.certificateStatus === 2) {
+                actions.append(donationAction("下载凭证", "donationCert", row.donationId));
+            }
+            if (!actions.childElementCount) actions.append(node("span", "audit-result", "—"));
+            tr.append(itemCell, clubCell, statusCell, certificateCell, receivedCell, actions);
+            return tr;
+        }
+
+        async function loadDonations(number = 1) {
+            const query = new URLSearchParams({ page: String(number), pageSize: "10" });
+            if (statusFilter.value !== "") query.set("status", statusFilter.value);
+            try {
+                const page = await api("/api/donation/list?" + query);
+                const list = page.list || [];
+                pageNumber = page.page || number;
+                rows.replaceChildren(...list.map(donationRow));
+                table.hidden = list.length === 0;
+                empty.hidden = list.length > 0;
+                total.textContent = (page.total ?? 0) + " 条";
+                pager(listPanel, page, target => "#" + target);
+            } catch (error) {
+                showError(error);
+            }
+        }
+
+        if (applyForm) {
+            applyForm.addEventListener("submit", event => {
+                event.preventDefault();
+                if (!itemSelect || itemSelect.options.length <= 1) {
+                    toast("你当前没有在售物品，请先发布并通过审核。");
+                    return;
+                }
+                if (!valid(applyForm)) return;
+                const body = { itemId: Number(itemSelect.value), clubId: Number(clubSelect.value) };
+                withButton(applySubmit, async () => {
+                    await api("/api/donation/apply", { method: "POST", body, operation: "donation-apply" });
+                    toast("捐赠申请已提交，等待接收社团审核。", "success");
+                    applyForm.reset();
+                    applyForm.classList.remove("was-validated");
+                    await loadAvailableItems();
+                    await loadDonations(1);
+                }).then(syncApplyButton);
+            });
+        }
+
+        statusFilter.addEventListener("change", () => loadDonations(1));
+
+        donationPage.addEventListener("click", event => {
+            const pageLink = ordinaryClick(event, "[data-donation-list] [data-pager] a[data-page]");
+            if (pageLink) {
+                event.preventDefault();
+                loadDonations(Number(pageLink.dataset.page));
+                return;
+            }
+            const passButton = ordinaryClick(event, "[data-donation-pass]");
+            if (passButton) {
+                const id = passButton.dataset.donationPass;
+                withButton(passButton, async () => {
+                    await api("/api/donation/audit", {
+                        method: "POST", operation: "donation-audit-" + id + "-pass",
+                        body: { donationId: Number(id), pass: true }
+                    });
+                    toast("审核通过，申请已进入待收货。", "success");
+                    await loadDonations(pageNumber);
+                });
+                return;
+            }
+            const rejectButton = ordinaryClick(event, "[data-donation-reject]");
+            if (rejectButton) {
+                const id = rejectButton.dataset.donationReject;
+                const input = window.prompt("请填写拒收原因（必填，最多 255 字）。取消不会提交。", "");
+                if (input === null) return;
+                const remark = input.trim();
+                if (!remark) {
+                    toast("请填写拒收原因。");
+                    return;
+                }
+                if (remark.length > 255) {
+                    toast("拒收原因不能超过 255 字。");
+                    return;
+                }
+                withButton(rejectButton, async () => {
+                    await api("/api/donation/audit", {
+                        method: "POST", operation: "donation-audit-" + id + "-reject",
+                        body: { donationId: Number(id), pass: false, remark }
+                    });
+                    toast("已拒收，物品占用已释放。", "success");
+                    await loadDonations(pageNumber);
+                });
+                return;
+            }
+            const cancelButton = ordinaryClick(event, "[data-donation-cancel]");
+            if (cancelButton) {
+                const id = cancelButton.dataset.donationCancel;
+                const input = window.prompt("可选：填写撤销原因（最多 255 字）。取消不会撤销申请。", "");
+                if (input === null) return;
+                const reason = input.trim();
+                if (reason.length > 255) {
+                    toast("撤销原因不能超过 255 字。");
+                    return;
+                }
+                withButton(cancelButton, async () => {
+                    const body = { donationId: Number(id) };
+                    if (reason) body.reason = reason;
+                    await api("/api/donation/cancel", { method: "POST", operation: "donation-cancel-" + id, body });
+                    toast("捐赠申请已撤销。", "success");
+                    await loadDonations(pageNumber);
+                });
+                return;
+            }
+            const receiveButton = ordinaryClick(event, "[data-donation-receive]");
+            if (receiveButton) {
+                const id = receiveButton.dataset.donationReceive;
+                if (!window.confirm("确认已实际收到该物品并登记入库？入库后不可撤销，系统将开始生成捐赠凭证。")) return;
+                withButton(receiveButton, async () => {
+                    await api("/api/donation/receive", {
+                        method: "POST", operation: "donation-receive-" + id,
+                        body: { donationId: Number(id) }
+                    });
+                    toast("已入库，凭证生成中", "success");
+                    await loadDonations(pageNumber);
+                });
+                return;
+            }
+            const certButton = ordinaryClick(event, "[data-donation-cert]");
+            if (certButton) {
+                const id = certButton.dataset.donationCert;
+                withButton(certButton, async () => {
+                    await api("/api/donation/certificate/" + encodeURIComponent(id), { file: true });
+                });
+            }
+        });
+
+        if (applyForm) loadAvailableItems();
+        loadDonations(1);
+    }
+
+    const activityPage = document.querySelector("[data-activity-root]");
+    if (activityPage) {
+        const role = activityPage.dataset.role || "";
+        const manager = role === "admin" || role === "club";
+        const student = role === "student";
+        const form = document.querySelector("#activity-form");
+        const formTitle = activityPage.querySelector("[data-activity-form-title]");
+        const formSubmit = form?.querySelector("[data-activity-submit]");
+        const cancelEdit = form?.querySelector("[data-activity-cancel-edit]");
+        const campusHint = form?.querySelector("[data-activity-campus-hint]");
+        const activityIdField = form?.elements.namedItem("activityId");
+        const titleField = form?.elements.namedItem("title");
+        const campusField = form?.elements.namedItem("campus");
+        const locationField = form?.elements.namedItem("location");
+        const startField = form?.elements.namedItem("startAt");
+        const endField = form?.elements.namedItem("endAt");
+        const quotaField = form?.elements.namedItem("quota");
+        const descriptionField = form?.elements.namedItem("description");
+        const listSection = activityPage.querySelector("[data-activity-list]");
+        const cards = activityPage.querySelector("[data-activity-cards]");
+        const listEmpty = activityPage.querySelector("[data-activity-empty]");
+        const total = activityPage.querySelector("[data-activity-total]");
+        const campusFilter = activityPage.querySelector("[data-activity-campus-filter]");
+        const statusFilter = activityPage.querySelector("[data-activity-status-filter]");
+        const detail = activityPage.querySelector("[data-activity-detail]");
+        const detailTitle = activityPage.querySelector("[data-activity-detail-title]");
+        const detailStatus = activityPage.querySelector("[data-activity-detail-status]");
+        const detailCampus = activityPage.querySelector("[data-activity-detail-campus]");
+        const detailLocation = activityPage.querySelector("[data-activity-detail-location]");
+        const detailStart = activityPage.querySelector("[data-activity-detail-start]");
+        const detailEnd = activityPage.querySelector("[data-activity-detail-end]");
+        const detailJoined = activityPage.querySelector("[data-activity-detail-joined]");
+        const detailMyJoin = activityPage.querySelector("[data-activity-detail-myjoin]");
+        const detailDescription = activityPage.querySelector("[data-activity-detail-description]");
+        const detailItems = activityPage.querySelector("[data-activity-detail-items]");
+        const detailItemsEmpty = activityPage.querySelector("[data-activity-detail-items-empty]");
+        const joinArea = activityPage.querySelector("[data-activity-join-area]");
+        const joinNote = activityPage.querySelector("[data-activity-join-note]");
+        const joinForm = document.querySelector("#activity-join-form");
+        const joinSubmit = joinForm?.querySelector("[data-activity-join-submit]");
+        const joinItem = joinForm?.elements.namedItem("itemId");
+        const joinItemsHint = activityPage.querySelector("[data-activity-join-items-hint]");
+        const statusLabels = { 0: "草稿", 1: "报名中", 2: "进行中", 3: "已结束", 4: "已取消" };
+        const statusClasses = {
+            0: "dict-status is-off", 1: "dict-status", 2: "dict-status is-doing",
+            3: "dict-status is-off", 4: "dict-status is-fail"
+        };
+        const modeLabels = { exchange: "以物换物", consign: "低价寄售" };
+        const itemStatusLabels = { 0: "待审核", 1: "在售", 2: "已锁定", 3: "已完成", 4: "已下架", 5: "审核未通过" };
+        const campusLabels = new Map(Array.from(campusFilter?.options || [],
+            option => [option.value, option.textContent.trim()]));
+        let openDetailId = null;
+        let listPage = 1;
+
+        function stamp(value) {
+            return value ? String(value).replace("T", " ") : "—";
+        }
+
+        function campusLabel(value) {
+            if (!value) return "未指定";
+            return campusLabels.get(String(value)) || String(value);
+        }
+
+        function statusBadge(value) {
+            return node("span", statusClasses[value] || "dict-status is-off", statusLabels[value] || "未知状态");
+        }
+
+        function paintStatus(element, value) {
+            element.textContent = statusLabels[value] || "未知状态";
+            element.className = statusClasses[value] || "dict-status is-off";
+        }
+
+        function toServerDate(value) {
+            if (!value) return "";
+            const text = value.replace("T", " ");
+            return text.length === 16 ? text + ":00" : text;
+        }
+
+        function toLocalInput(value) {
+            return value ? String(value).replace(" ", "T").slice(0, 16) : "";
+        }
+
+        function endedAt(value) {
+            if (!value) return false;
+            const time = new Date(String(value).replace(" ", "T") + "+08:00").getTime();
+            return Number.isFinite(time) && time <= Date.now();
+        }
+
+        function activityCard(activity) {
+            const article = node("article", "panel padded activity-card");
+            article.dataset.activityCard = String(activity.activityId);
+            const head = node("div", "activity-card-head");
+            head.append(node("h3", "", activity.title || "未命名活动"), statusBadge(activity.status));
+            const facts = node("dl", "activity-facts");
+            const fact = (label, value) => facts.append(node("dt", "", label), node("dd", "", value));
+            fact("校区", campusLabel(activity.campus));
+            fact("地点", activity.location || "未指定");
+            fact("起止时间", stamp(activity.startAt) + " 至 " + stamp(activity.endAt));
+            fact("报名名额", "已报名 " + (activity.joinedCount ?? 0) + " / " + (activity.quota ?? 0));
+            fact("参与人数", String(activity.participantCount ?? 0));
+            fact("实际成交", String(activity.completeCount ?? 0));
+            const actions = node("div", "activity-card-actions");
+            const viewButton = node("button", "btn btn-outline-primary btn-sm", "查看详情");
+            viewButton.type = "button";
+            viewButton.dataset.activityView = String(activity.activityId);
+            actions.append(viewButton);
+            if (student && activity.status === 1) {
+                const quick = node("button", "btn btn-primary btn-sm", "报名");
+                quick.type = "button";
+                quick.dataset.activityJoinQuick = String(activity.activityId);
+                actions.append(quick);
+            }
+            if (manager && [0, 1, 2].includes(activity.status)) {
+                const edit = node("button", "btn btn-outline-secondary btn-sm", "编辑");
+                edit.type = "button";
+                edit.dataset.activityEdit = String(activity.activityId);
+                const end = node("button", "btn btn-outline-danger btn-sm", "结束");
+                end.type = "button";
+                end.dataset.activityEnd = String(activity.activityId);
+                actions.append(edit, end);
+            }
+            article.append(head, facts, actions);
+            return article;
+        }
+
+        async function loadActivities(number = 1) {
+            const query = new URLSearchParams({ page: String(number), pageSize: "6" });
+            if (campusFilter.value) query.set("campus", campusFilter.value);
+            if (statusFilter.value !== "") query.set("status", statusFilter.value);
+            try {
+                const page = await api("/api/activity/list?" + query);
+                const list = page.list || [];
+                listPage = page.page || number;
+                cards.replaceChildren(...list.map(activityCard));
+                cards.hidden = list.length === 0;
+                listEmpty.hidden = list.length > 0;
+                total.textContent = (page.total ?? 0) + " 个";
+                pager(listSection, page, target => "#" + target);
+            } catch (error) {
+                showError(error);
+            }
+        }
+
+        function activityItem(item) {
+            const li = node("li", "activity-detail-item");
+            const info = node("div", "activity-detail-item-main");
+            const link = node("a", "", item.title || ("物品 #" + item.itemId));
+            link.href = context + "/pages/items/" + encodeURIComponent(item.itemId);
+            info.append(link);
+            const parts = [];
+            const price = Number(item.price);
+            if (item.tradeMode === "consign" && item.price != null && Number.isFinite(price)) {
+                parts.push("¥" + price.toFixed(2));
+            } else if (item.tradeMode) {
+                parts.push(modeLabels[item.tradeMode] || item.tradeMode);
+            }
+            const condition = item.conditionLabel || item.conditionLevel;
+            if (condition) parts.push(condition);
+            if (item.campus) parts.push(campusLabel(item.campus));
+            if (item.status != null && itemStatusLabels[item.status]) parts.push(itemStatusLabels[item.status]);
+            li.append(info, node("span", "item-meta", parts.join(" · ")));
+            return li;
+        }
+
+        async function loadJoinItems() {
+            if (!joinForm) return;
+            const previous = joinItem.value;
+            const placeholder = node("option", "", "不携带物品（可不选）");
+            placeholder.value = "";
+            joinItem.replaceChildren(placeholder);
+            joinItemsHint.hidden = false;
+            joinItemsHint.textContent = "正在加载我的在售物品…";
+            try {
+                const page = await api("/api/item/my?status=1&page=1&pageSize=100");
+                const list = page.list || [];
+                for (const item of list) {
+                    const option = node("option", "", item.title);
+                    option.value = String(item.itemId);
+                    joinItem.append(option);
+                }
+                if (previous && list.some(item => String(item.itemId) === previous)) joinItem.value = previous;
+                if (list.length === 0) joinItemsHint.textContent = "你当前没有在售物品，仍可不携带物品报名。";
+                else joinItemsHint.hidden = true;
+            } catch (error) {
+                joinItemsHint.textContent = "我的在售物品加载失败，可不携带物品报名。";
+                showError(error);
+            }
+        }
+
+        function renderJoin(view) {
+            joinArea.hidden = false;
+            if (!student || !joinForm) return;
+            joinNote.hidden = true;
+            joinForm.hidden = true;
+            joinItemsHint.hidden = true;
+            if (view.myJoinStatus === 1) {
+                joinNote.hidden = false;
+                joinNote.textContent = "你已报名该活动。";
+                return;
+            }
+            if (view.status !== 1) {
+                joinNote.hidden = false;
+                joinNote.textContent = "活动当前为「" + (statusLabels[view.status] || "未知状态") + "」，不可报名。";
+                return;
+            }
+            if (endedAt(view.endAt)) {
+                joinNote.hidden = false;
+                joinNote.textContent = "活动报名已截止，不可报名。";
+                return;
+            }
+            joinForm.hidden = false;
+            joinSubmit.textContent = view.myJoinStatus === 0 ? "重新报名" : "报名参加";
+            loadJoinItems();
+        }
+
+        function renderDetail(view) {
+            detailTitle.textContent = view.title || "活动详情";
+            paintStatus(detailStatus, view.status);
+            detailCampus.textContent = campusLabel(view.campus);
+            detailLocation.textContent = view.location || "未指定";
+            detailStart.textContent = stamp(view.startAt);
+            detailEnd.textContent = stamp(view.endAt);
+            detailJoined.textContent = (view.joinedCount ?? 0) + " / " + (view.quota ?? 0);
+            detailMyJoin.textContent = view.myJoinStatus === 1 ? "已报名" : view.myJoinStatus === 0 ? "已取消" : "未报名";
+            detailDescription.textContent = view.description ? view.description : "暂无活动说明";
+            const items = view.items || [];
+            detailItems.replaceChildren(...items.map(activityItem));
+            detailItemsEmpty.hidden = items.length > 0;
+            detail.hidden = false;
+            renderJoin(view);
+        }
+
+        async function openDetail(activityId, focusJoin = false) {
+            try {
+                const view = await api("/api/activity/detail?activityId=" + encodeURIComponent(activityId));
+                openDetailId = String(view.activityId);
+                renderDetail(view);
+                detail.scrollIntoView({ behavior: "smooth", block: "start" });
+                if (focusJoin) {
+                    requestAnimationFrame(() => {
+                        const target = detail.querySelector("#activity-join-form:not([hidden]) [data-activity-join-submit]");
+                        (target || detail).focus({ preventScroll: true });
+                    });
+                }
+            } catch (error) {
+                showError(error);
+            }
+        }
+
+        function resetForm() {
+            if (!form) return;
+            campusField.disabled = false;
+            form.reset();
+            activityIdField.value = "";
+            form.classList.remove("was-validated");
+            campusHint.hidden = true;
+            formTitle.textContent = "发布活动";
+            formSubmit.textContent = "发布活动";
+            cancelEdit.hidden = true;
+        }
+
+        async function beginEdit(activityId) {
+            if (!form) return;
+            const view = await api("/api/activity/detail?activityId=" + encodeURIComponent(activityId));
+            activityIdField.value = String(view.activityId);
+            titleField.value = view.title || "";
+            campusField.value = view.campus || "";
+            locationField.value = view.location || "";
+            startField.value = toLocalInput(view.startAt);
+            endField.value = toLocalInput(view.endAt);
+            quotaField.value = view.quota != null ? String(view.quota) : "";
+            descriptionField.value = view.description || "";
+            campusField.disabled = true;
+            campusHint.hidden = false;
+            form.classList.remove("was-validated");
+            formTitle.textContent = "编辑活动 #" + view.activityId;
+            formSubmit.textContent = "保存修改";
+            cancelEdit.hidden = false;
+            form.scrollIntoView({ behavior: "smooth", block: "start" });
+            titleField.focus({ preventScroll: true });
+        }
+
+        function endActivity(button) {
+            const id = button.dataset.activityEnd;
+            const input = window.prompt("可选：填写结束活动的原因（最多 255 字）。取消不会结束活动。", "");
+            if (input === null) return;
+            const reason = input.trim();
+            if (reason.length > 255) {
+                toast("结束原因不能超过 255 字。");
+                return;
+            }
+            if (!window.confirm("确定结束这个活动吗？结束后不可恢复。")) return;
+            withButton(button, async () => {
+                const body = { activityId: Number(id) };
+                if (reason) body.reason = reason;
+                const summary = await api("/api/activity/end", {
+                    method: "POST", body, operation: "activity-end-" + id
+                });
+                toast("活动已结束：参与 " + (summary.participantCount ?? 0) + " 人，关联物品实际成交 "
+                    + (summary.completeCount ?? 0) + " 件。", "success");
+                await loadActivities(listPage);
+                if (openDetailId) await openDetail(openDetailId);
+            });
+        }
+
+        if (form) {
+            form.addEventListener("submit", event => {
+                event.preventDefault();
+                if (!valid(form)) return;
+                const title = titleField.value.trim();
+                if (!title) {
+                    toast("请填写活动标题。");
+                    titleField.focus();
+                    return;
+                }
+                const location = locationField.value.trim();
+                if (!location) {
+                    toast("请填写活动地点。");
+                    locationField.focus();
+                    return;
+                }
+                if (!startField.value || !endField.value) {
+                    toast("请填写活动的开始时间和结束时间。");
+                    (startField.value ? endField : startField).focus();
+                    return;
+                }
+                if (startField.value >= endField.value) {
+                    toast("活动结束时间必须晚于开始时间。");
+                    endField.focus();
+                    return;
+                }
+                const quota = Number(quotaField.value);
+                if (!Number.isInteger(quota) || quota < 1) {
+                    toast("活动名额必须是大于等于 1 的整数。");
+                    quotaField.focus();
+                    return;
+                }
+                const editingId = activityIdField.value;
+                const description = descriptionField.value.trim();
+                const startAt = toServerDate(startField.value);
+                const endAt = toServerDate(endField.value);
+                withButton(formSubmit, async () => {
+                    if (editingId) {
+                        await api("/api/activity/update", {
+                            method: "POST", operation: "activity-update-" + editingId,
+                            body: { activityId: Number(editingId), title, location, startAt, endAt, quota, description }
+                        });
+                        toast("活动修改已保存。", "success");
+                        resetForm();
+                        await loadActivities(listPage);
+                        if (openDetailId) await openDetail(openDetailId);
+                    } else {
+                        const body = { title, campus: campusField.value, location, startAt, endAt, quota };
+                        if (description) body.description = description;
+                        const saved = await api("/api/activity/publish", {
+                            method: "POST", body, operation: "activity-publish"
+                        });
+                        toast("活动已发布。", "success");
+                        resetForm();
+                        await loadActivities(1);
+                        await openDetail(saved.activityId);
+                    }
+                });
+            });
+            cancelEdit.addEventListener("click", resetForm);
+        }
+
+        campusFilter.addEventListener("change", () => loadActivities(1));
+        statusFilter.addEventListener("change", () => loadActivities(1));
+
+        if (joinForm) {
+            joinForm.addEventListener("submit", event => {
+                event.preventDefault();
+                if (!openDetailId) return;
+                const body = { activityId: Number(openDetailId) };
+                if (joinItem.value) body.itemId = Number(joinItem.value);
+                withButton(joinSubmit, async () => {
+                    const result = await api("/api/activity/join", {
+                        method: "POST", body, operation: "activity-join"
+                    });
+                    toast("报名成功，剩余 " + (result?.remaining ?? 0) + " 个名额", "success");
+                    await loadActivities(listPage);
+                    if (openDetailId) await openDetail(openDetailId);
+                });
+            });
+        }
+
+        activityPage.addEventListener("click", event => {
+            const pageLink = ordinaryClick(event, "[data-activity-list] [data-pager] a[data-page]");
+            if (pageLink) {
+                event.preventDefault();
+                loadActivities(Number(pageLink.dataset.page));
+                return;
+            }
+            const viewButton = ordinaryClick(event, "[data-activity-view]");
+            if (viewButton) {
+                openDetail(viewButton.dataset.activityView);
+                return;
+            }
+            const quick = ordinaryClick(event, "[data-activity-join-quick]");
+            if (quick) {
+                openDetail(quick.dataset.activityJoinQuick, true);
+                return;
+            }
+            const editButton = ordinaryClick(event, "[data-activity-edit]");
+            if (editButton) {
+                const id = editButton.dataset.activityEdit;
+                withButton(editButton, () => beginEdit(id));
+                return;
+            }
+            const endButton = ordinaryClick(event, "[data-activity-end]");
+            if (endButton) {
+                endActivity(endButton);
+                return;
+            }
+            const close = ordinaryClick(event, "[data-activity-detail-close]");
+            if (close) {
+                detail.hidden = true;
+                openDetailId = null;
+            }
+        });
+
+        loadActivities(1);
     }
 })();

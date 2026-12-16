@@ -4,10 +4,9 @@ import edu.csu.campusloop.common.BizException;
 import edu.csu.campusloop.common.NotifyOutboxService;
 import edu.csu.campusloop.common.ResultCode;
 import edu.csu.campusloop.common.Statuses;
-import edu.csu.campusloop.config.JobSettings;
 import edu.csu.campusloop.entity.Donation;
 import edu.csu.campusloop.entity.ExchangeOrder;
-import edu.csu.campusloop.mapper.CategoryMapper;
+import edu.csu.campusloop.mapper.ActivityMapper;
 import edu.csu.campusloop.mapper.ClubMapper;
 import edu.csu.campusloop.mapper.DemandMapper;
 import edu.csu.campusloop.mapper.DemandMatchMapper;
@@ -18,17 +17,18 @@ import edu.csu.campusloop.mapper.ExchangeOrderMapper;
 import edu.csu.campusloop.mapper.ItemMapper;
 import edu.csu.campusloop.mapper.StatDailyMapper;
 import edu.csu.campusloop.mapper.UserMapper;
-import edu.csu.campusloop.util.HashUtil;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ScheduledBusinessService {
     private final ExchangeOrderMapper orders;
+    private final ActivityMapper activities;
     private final OrderEffects orderEffects;
     private final DemandMapper demands;
     private final DemandMatchMapper matches;
@@ -36,21 +36,20 @@ public class ScheduledBusinessService {
     private final DepartureItemMapper details;
     private final DonationMapper donations;
     private final ClubMapper clubs;
-    private final CategoryMapper categories;
+    private final ClubScopePolicy scopePolicy;
     private final ItemMapper items;
     private final ItemStateService itemStates;
     private final StatDailyMapper statistics;
     private final UserMapper users;
     private final NotifyOutboxService outbox;
-    private final JobSettings settings;
 
-    public ScheduledBusinessService(ExchangeOrderMapper orders, OrderEffects orderEffects, DemandMapper demands,
+    public ScheduledBusinessService(ExchangeOrderMapper orders, ActivityMapper activities, OrderEffects orderEffects, DemandMapper demands,
                                     DemandMatchMapper matches, DepartureListMapper lists, DepartureItemMapper details,
-                                    DonationMapper donations, ClubMapper clubs, CategoryMapper categories, ItemMapper items,
+                                    DonationMapper donations, ClubMapper clubs, ClubScopePolicy scopePolicy, ItemMapper items,
                                     ItemStateService itemStates,
-                                    StatDailyMapper statistics, UserMapper users, NotifyOutboxService outbox,
-                                    JobSettings settings) {
+                                    StatDailyMapper statistics, UserMapper users, NotifyOutboxService outbox) {
         this.orders = orders;
+        this.activities = activities;
         this.orderEffects = orderEffects;
         this.demands = demands;
         this.matches = matches;
@@ -58,13 +57,12 @@ public class ScheduledBusinessService {
         this.details = details;
         this.donations = donations;
         this.clubs = clubs;
-        this.categories = categories;
+        this.scopePolicy = scopePolicy;
         this.items = items;
         this.itemStates = itemStates;
         this.statistics = statistics;
         this.users = users;
         this.outbox = outbox;
-        this.settings = settings;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -130,7 +128,7 @@ public class ScheduledBusinessService {
         boolean available = item != null && list.userId.equals(item.ownerId) && item.status == Statuses.Item.LIVE.code()
                 && item.lockType == null && item.id.equals(detail.activeItemId);
         if (detail.authorized != 1 || !available || club == null || club.status != Statuses.Club.RECEIVING.code() ||
-                !accepts(club.id, club.acceptScope, item.categoryId)) {
+                !scopePolicy.accepts(club, item.categoryId)) {
             boolean completed = item != null && item.status == Statuses.Item.COMPLETE.code();
             BizException.isTrue(details.resolve(id, completed ? Statuses.DepartureItem.TRADED.code() : Statuses.DepartureItem.INELIGIBLE.code(), false) == 1, ResultCode.INVALID_STATE);
             if (!completed && detail.authorized == 1) {
@@ -163,20 +161,18 @@ public class ScheduledBusinessService {
         lists.markDueHandled(id, now);
     }
 
-    @Transactional(rollbackFor = Exception.class)
+    // INSERT ... SELECT 在 REPEATABLE READ 下会对来源表加共享锁，可能与用户写入互锁；
+    // 日统计只读已提交事实，使用 READ COMMITTED 让 InnoDB 走一致性读，不阻塞业务事务。
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void aggregateDay(LocalDate day) {
         statistics.resetDay(day);
         statistics.aggregateDay(day);
     }
 
-    private boolean accepts(Integer clubId, String scope, Integer categoryId) {
-        var policy = settings.departureScopes().get(clubId);
-        if (policy == null || !HashUtil.sha256(scope).equalsIgnoreCase(policy.scopeSha256())) {
-            return false;
-        }
-        var category = categories.findById(categoryId);
-        return category != null && category.status == Statuses.Category.ENABLED.code() &&
-                (policy.categoryIds().contains(categoryId) || category.parentId != null && policy.categoryIds().contains(category.parentId));
+    /** 到期活动自动结束；报名 SQL 自身也校验 end_at，因此不会因任务延迟而多收报名。 */
+    @Transactional(rollbackFor = Exception.class)
+    public void finishExpiredActivities(LocalDateTime now, int limit) {
+        activities.finishExpired(now, limit);
     }
 
     private void notifyParties(ExchangeOrder order, String eventPrefix, String title, String content) {

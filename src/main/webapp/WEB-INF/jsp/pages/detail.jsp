@@ -27,6 +27,13 @@
                     <c:if test="${not empty item.expectItem}"><dt>希望交换</dt><dd><c:out value="${item.expectItem}"/></dd></c:if>
                     <dt>发布者代号</dt><dd><c:out value="${item.publisherAlias}"/></dd>
                 </dl>
+                <section class="panel padded market-reference section-gap" data-market-reference
+                         data-spec-key="<c:out value='${item.specKey}'/>"
+                         data-course-id="${item.courseId}" data-category-id="${item.categoryId}">
+                    <h3>同规格市场价参考</h3>
+                    <p class="form-hint">仅统计近180天同规格已完成且有效的低价寄售成交；至少5笔才展示，样本不足不造值。</p>
+                    <div class="market-reference-body" data-market-body>正在查询成交参考…</div>
+                </section>
                 <c:if test="${not empty item.auditRemark}"><h3>驳回原因</h3><p class="preserve-lines"><c:out value="${item.auditRemark}"/></p></c:if>
                 <c:if test="${not empty item.description}"><h3>物品说明</h3><p class="preserve-lines"><c:out value="${item.description}"/></p></c:if>
             </section>

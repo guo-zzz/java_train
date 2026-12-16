@@ -29,4 +29,57 @@
             <if test="status != null">`status` = #{status},</if>
         </trim>
     </insert>
+    <select id="findByActivityAndUser" resultMap="row">
+        SELECT <include refid="columns"/> FROM `activity_join`
+        WHERE activity_id = #{activityId} AND user_id = #{userId}
+    </select>
+    <update id="reactivate">
+        UPDATE `activity_join`
+        SET `status` = 1, `item_id` = #{itemId}, `is_deleted` = 0
+        WHERE id = #{id} AND (`status` = 0 OR `is_deleted` = 1)
+    </update>
+    <select id="countActiveByActivityId" resultType="long">
+        SELECT COUNT(1) FROM `activity_join`
+        WHERE activity_id = #{activityId} AND status = 1 AND is_deleted = 0
+    </select>
+    <select id="findActiveItemIds" resultType="int">
+        SELECT item_id FROM `activity_join`
+        WHERE activity_id = #{activityId} AND status = 1 AND is_deleted = 0 AND item_id IS NOT NULL
+        ORDER BY id ASC
+    </select>
+    <resultMap id="countRow" type="edu.csu.campusloop.mapper.ActivityJoinCountRow" autoMapping="false">
+        <result column="activity_id" property="activityId"/>
+        <result column="participant_count" property="participantCount"/>
+        <result column="complete_count" property="completeCount"/>
+    </resultMap>
+    <!--
+      参与人数：有效报名（status=1）的人数。
+      实际成交：有效报名关联物品当前仍为 COMPLETE(3)，且能由真实流转复核——
+        普通/寄售流转单 order_status=3（item_id 或 offer_item_id 命中，未删除），
+        或三人组 swap_group.status=3 的成员交出/接收物品命中（未删除）。
+      捐赠入库同样可能把物品置为 COMPLETE，但没有上述成交记录，故不会被计入。
+    -->
+    <select id="countSummaryByActivityIds" resultMap="countRow">
+        SELECT j.activity_id AS activity_id,
+               COUNT(DISTINCT j.user_id) AS participant_count,
+               COUNT(DISTINCT CASE WHEN i.id IS NOT NULL AND i.status = 3 AND (
+                    EXISTS (
+                        SELECT 1 FROM `exchange_order` o
+                        WHERE o.is_deleted = 0 AND o.order_status = 3
+                          AND (o.item_id = j.item_id OR o.offer_item_id = j.item_id)
+                    )
+                    OR EXISTS (
+                        SELECT 1 FROM `swap_member` m
+                        JOIN `swap_group` g ON g.id = m.group_id
+                        WHERE m.is_deleted = 0 AND g.is_deleted = 0 AND g.status = 3
+                          AND (m.give_item_id = j.item_id OR m.receive_item_id = j.item_id)
+                    )
+               ) THEN j.item_id END) AS complete_count
+        FROM `activity_join` j
+        LEFT JOIN `item` i ON i.id = j.item_id AND i.is_deleted = 0
+        WHERE j.is_deleted = 0 AND j.status = 1
+          AND j.activity_id IN
+          <foreach collection="activityIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        GROUP BY j.activity_id
+    </select>
 </mapper>

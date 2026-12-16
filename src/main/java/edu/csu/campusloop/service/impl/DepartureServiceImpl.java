@@ -37,15 +37,12 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class DepartureServiceImpl implements DepartureService {
-    private static final Logger LOG = LoggerFactory.getLogger(DepartureServiceImpl.class);
     private static final int AUTHORIZED = 1;
     private static final int NOT_AUTHORIZED = 0;
 
@@ -142,10 +139,12 @@ public class DepartureServiceImpl implements DepartureService {
                 .collect(Collectors.toMap(image -> image.itemId, image -> image.filePath));
         Map<Integer, String> clubNames = new HashMap<>();
         var views = rows.stream().map(row -> {
-            Integer clubId = row.clubId != null ? row.clubId : list.clubId;
+            boolean authorized = row.authorized != null && row.authorized == AUTHORIZED;
+            // 只有已授权明细才存在“生效的接收社团”；旧库未授权行 club_id 为空，不能把清单默认社团显示成它的授权。
+            Integer clubId = authorized ? (row.clubId != null ? row.clubId : list.clubId) : null;
             String clubName = clubId == null ? null : clubNames.computeIfAbsent(clubId, clubs::historicalName);
             return new DepartureItemView(row.id, summaryOf(found.get(row.itemId), covers.get(row.itemId)),
-                    row.authorized != null && row.authorized == AUTHORIZED, row.status, clubId, clubName);
+                    authorized, row.status, clubId, clubName);
         }).toList();
         int authorized = (int) views.stream().filter(DepartureItemView::authorized).count();
         return Result.ok(new DepartureView(list.id, list.name, list.deadline, list.status, list.clubId,
@@ -167,12 +166,9 @@ public class DepartureServiceImpl implements DepartureService {
         // 只释放「还没生成快捐申请」的明细；已转待审或被拒收的保持占用，等申请自身终结。
         details.releaseUnlinked(list.id);
         String closeReason = input.reason() == null || input.reason().isBlank() ? null : input.reason().strip();
+        // 关闭原因可能夹带联系方式或学号：审计摘要只落脱敏文本，不再把原文写入应用日志。
         AuditContext.change(list.id, Statuses.Departure.OPEN.code(), Statuses.Departure.CLOSED.code(), null,
-                closeReason);
-        if (closeReason != null) {
-            // 关闭原因随审计摘要写入 oper_log（summary.detail），应用日志同样保留一份便于排查。
-            LOG.info("Departure list {} closed by user {}: {}", list.id, user.userId(), closeReason);
-        }
+                closeReason == null ? null : desensitize(closeReason));
         return Result.ok(lists.findSummary(list.id));
     }
 
@@ -302,5 +298,15 @@ public class DepartureServiceImpl implements DepartureService {
         // 物品被软删后明细仍留在清单里，此时只保留明细状态，物品摘要为 null。
         return item == null ? null : new ItemSummary(item.id, item.title, cover, item.conditionLevel,
                 item.tradeMode, item.price, item.expectItem, item.campus, item.status, item.createdAt);
+    }
+
+    /** 日志/审计脱敏：邮箱、连续 6 位以上的号码段（学号、手机号）与常见密钥形态不落原文。 */
+    static String desensitize(String text) {
+        String email = "(?i)[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}";
+        String number = "(?<!\\d)\\d{6,}(?!\\d)";
+        String secret = "(?i)(password|passwd|token|secret|验证码|密码)\\s*[:=：]?\\s*\\S+";
+        return text.replaceAll(email, "[邮箱已脱敏]")
+                .replaceAll(number, "[号码已脱敏]")
+                .replaceAll(secret, "$1=[已脱敏]");
     }
 }

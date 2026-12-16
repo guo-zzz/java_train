@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.StatisticsQueryMapper">
+    <resultMap id="overviewRow" type="edu.csu.campusloop.mapper.StatsOverviewRow" autoMapping="false">
+        <constructor>
+            <arg column="publish_count" javaType="java.lang.Long"/>
+            <arg column="complete_count" javaType="java.lang.Long"/>
+            <arg column="donation_count" javaType="java.lang.Long"/>
+            <arg column="breach_count" javaType="java.lang.Long"/>
+            <arg column="demand_count" javaType="java.lang.Long"/>
+            <arg column="responded_count" javaType="java.lang.Long"/>
+            <arg column="response_seconds_sum" javaType="java.lang.Long"/>
+            <arg column="appointment_count" javaType="java.lang.Long"/>
+            <arg column="appointment_complete_count" javaType="java.lang.Long"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="funnelCounts" type="edu.csu.campusloop.mapper.FunnelCounts" autoMapping="false">
+        <constructor>
+            <arg column="started" javaType="java.lang.Long"/>
+            <arg column="confirmed" javaType="java.lang.Long"/>
+            <arg column="handover" javaType="java.lang.Long"/>
+            <arg column="completed" javaType="java.lang.Long"/>
+        </constructor>
+    </resultMap>
+
+    <!--
+      campus 参数已由 Service 规范为 ALL 或一个启用的校区字典值。
+      stat_daily 同时存有 campus=ALL 的总计行与各具体校区行；这里只匹配一个 campus，绝不把两者相加。
+    -->
+    <select id="overview" resultMap="overviewRow">
+        SELECT
+            COALESCE(SUM(publish_count), 0) AS publish_count,
+            COALESCE(SUM(complete_count), 0) AS complete_count,
+            COALESCE(SUM(donation_count), 0) AS donation_count,
+            COALESCE(SUM(breach_count), 0) AS breach_count,
+            COALESCE(SUM(demand_count), 0) AS demand_count,
+            COALESCE(SUM(responded_count), 0) AS responded_count,
+            COALESCE(SUM(response_seconds_sum), 0) AS response_seconds_sum,
+            COALESCE(SUM(appointment_count), 0) AS appointment_count,
+            COALESCE(SUM(appointment_complete_count), 0) AS appointment_complete_count
+        FROM stat_daily
+        WHERE stat_date &gt;= #{from} AND stat_date &lt;= #{to}
+          AND campus = #{campus}
+          AND dimension = 'total'
+          AND dimension_key = 'ALL'
+          AND is_deleted = 0
+    </select>
+
+    <!--
+      同一 cohort：区间 [start, end) 内创建的普通流转单，campus 具体时按目标物品所属校区过滤。
+      阶段条件逐级包含，confirmed 为真包含已完成核销/handover 的单，故 SQL 结果天然满足 started >= confirmed >= handover >= completed。
+      取消(4) 单独不能证明确认过，不因 order_status=4 计入第二层；只有预约/核销/完成等确认后才可能写入的证据才计入。
+    -->
+    <select id="funnel" resultMap="funnelCounts">
+        SELECT
+            COUNT(*) AS started,
+            COALESCE(SUM(CASE WHEN
+                o.order_status IN (1, 2, 3)
+                OR o.appointment_at IS NOT NULL
+                OR o.appointment_from_ok = 1
+                OR o.appointment_to_ok = 1
+                OR o.verify_token_hash IS NOT NULL
+                OR o.verify_expires_at IS NOT NULL
+                OR o.from_verified_at IS NOT NULL
+                OR o.to_verified_at IS NOT NULL
+                OR o.finished_at IS NOT NULL
+                THEN 1 ELSE 0 END), 0) AS confirmed,
+            COALESCE(SUM(CASE WHEN
+                o.appointment_at IS NOT NULL
+                AND o.appointment_from_ok = 1
+                AND o.appointment_to_ok = 1
+                THEN 1 ELSE 0 END), 0) AS handover,
+            COALESCE(SUM(CASE WHEN
+                o.appointment_at IS NOT NULL
+                AND o.appointment_from_ok = 1
+                AND o.appointment_to_ok = 1
+                AND o.order_status = 3
+                THEN 1 ELSE 0 END), 0) AS completed
+        FROM exchange_order o
+        JOIN item i ON i.id = o.item_id
+        WHERE o.is_deleted = 0
+          AND o.created_at &gt;= #{start}
+          AND o.created_at &lt; #{end}
+          <if test="campus != null and campus != 'ALL'">
+            AND i.campus = #{campus}
+          </if>
+    </select>
+</mapper>

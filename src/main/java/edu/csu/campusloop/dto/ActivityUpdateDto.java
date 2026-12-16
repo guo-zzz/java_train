@@ -13,6 +13,7 @@ public record ActivityUpdateDto(
     @Size(max = 100) String location,
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startAt,
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endAt,
-    @Positive Integer quota
+    @Positive Integer quota,
+    @Size(max = 1000) String description
 ) {
 }

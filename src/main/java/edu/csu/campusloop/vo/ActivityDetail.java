@@ -15,6 +15,7 @@ public record ActivityDetail(
     Integer joinedCount,
     Integer status,
     List<ItemSummary> items,
-    Integer myJoinStatus
+    Integer myJoinStatus,
+    String description
 ) {
 }
