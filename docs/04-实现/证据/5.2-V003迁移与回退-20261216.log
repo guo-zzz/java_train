@@ -1,0 +1,79 @@
+**********************
+PowerShell transcript start
+Start time: 20261216232951
+Username: WRY\19505
+RunAs User: WRY\19505
+Configuration Name: 
+Machine: WRY (Microsoft Windows NT 10.0.26200.0)
+Host Application: C:\Users\19505\AppData\Local\Doubao\User Data\sandbox_runtime\bases\443d029cf52a32ab98529bf54f395ce1\pwsh\pwsh.dll -NoLogo -NoProfile -ExecutionPolicy Bypass -NonInteractive -File C:\Users\19505\AppData\Local\Doubao\User Data\Default\agent_infra\to\lr_b6dff2ac8102d381\non_interactive_command_2c2cc3b5-da44-410a-86f2-6cd67ac2bb05.ps1
+Process ID: 38928
+PSVersion: 7.6.4
+PSEdition: Core
+GitCommitId: 7.6.4
+OS: Microsoft Windows 10.0.26200
+Platform: Win32NT
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1, 6.0, 7.0
+PSRemotingProtocolVersion: 2.4
+SerializationVersion: 1.1.0.1
+WSManStackVersion: 3.0
+**********************
+== V003 QA migration/rollback on isolated db: campus_loop_qa_v003_20261216 ==
+time=2026-12-16 23:29:51
+
+== [1/7] DROP/CREATE campus_loop_qa_v003_20261216 ==
+create exit=0
+copied D:\deepseek\java_train_git\src\main\resources\sql\schema.sql -> D:\deepseek\env\tmp\qa-sql\campus_loop_qa_v003_20261216\schema.sql (replaced USE occurrences=1)
+copied D:\deepseek\java_train_git\src\main\resources\sql\data.sql -> D:\deepseek\env\tmp\qa-sql\campus_loop_qa_v003_20261216\data.sql (replaced USE occurrences=1)
+
+===== mysql import: baseline schema.sql (full, contains V003) (D:\deepseek\env\tmp\qa-sql\campus_loop_qa_v003_20261216\schema.sql) =====
+[mysql exit=0] baseline schema.sql (full, contains V003)
+0
+
+===== mysql import: baseline data.sql (D:\deepseek\env\tmp\qa-sql\campus_loop_qa_v003_20261216\data.sql) =====
+[mysql exit=0] baseline data.sql
+0
+
+== [2/7] baseline: full schema should already include V003 ==
+[PASS] baseline club_id column expected=1 actual=1
+[PASS] baseline idx_ditem_club expected=1 actual=1
+[PASS] baseline fk_ditem_club expected=1 actual=1
+[PASS] baseline schema_version V003 expected=1 actual=1
+schema_version rows: V001,V002,V003
+departure_item rows: 0
+copied D:\deepseek\java_train_git\src\main\resources\sql\migration\V003__departure_item_club.sql -> D:\deepseek\env\tmp\qa-sql\campus_loop_qa_v003_20261216\V003__departure_item_club.sql (replaced USE occurrences=1)
+copied D:\deepseek\java_train_git\src\main\resources\sql\migration\V003__departure_item_club.rollback.sql -> D:\deepseek\env\tmp\qa-sql\campus_loop_qa_v003_20261216\V003__departure_item_club.rollback.sql (replaced USE occurrences=1)
+
+== [3/7] execute V003 rollback (simulate V002) ==
+
+===== mysql import: V003 rollback (D:\deepseek\env\tmp\qa-sql\campus_loop_qa_v003_20261216\V003__departure_item_club.rollback.sql) =====
+[mysql exit=0] V003 rollback
+0
+[PASS] after rollback club_id column gone expected=0 actual=0
+[PASS] after rollback idx gone expected=0 actual=0
+[PASS] after rollback fk gone expected=0 actual=0
+[PASS] after rollback V003 version row removed expected=0 actual=0
+[PASS] rollback backup table created expected=1 actual=1
+schema_version rows after rollback: V001,V002
+
+== [4/7] execute V003 up (incremental on V002-like state) ==
+
+===== mysql import: V003 up (D:\deepseek\env\tmp\qa-sql\campus_loop_qa_v003_20261216\V003__departure_item_club.sql) =====
+[mysql exit=0] V003 up
+0
+[PASS] after up club_id column restored expected=1 actual=1
+[PASS] after up idx restored expected=1 actual=1
+[PASS] after up fk restored expected=1 actual=1
+[PASS] after up V003 version row present expected=1 actual=1
+[PASS] backup table retained after up expected=1 actual=1
+schema_version rows after up: V001,V002,V003
+departure_item rows after up: 0
+non-null club_id after backfill: 0
+
+== [5/7] note: V003 up is NOT re-runnable (ADD COLUMN without IF NOT EXISTS); real incremental migration runs once. We verified rollback->up cycle once.
+== [6/7] isolated db retained for review: campus_loop_qa_v003_20261216 (not dropped) ==
+
+== [7/7] SUMMARY fail=0 ==
+**********************
+PowerShell transcript end
+End time: 20261216232955
+**********************
