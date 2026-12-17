@@ -124,7 +124,7 @@ public class HomeController {
         model.addAttribute("campuses", pages.campuses());
         model.addAttribute("conditions", pages.conditions());
         model.addAttribute("categories", pages.categories(true));
-        model.addAttribute("results", items.search(query).data());
+        model.addAttribute("results", pageWithinBounds(query, () -> items.search(query).data()));
         return view(model, "catalog", home ? "校园闲置互助流转平台" : "物品广场");
     }
 
@@ -181,7 +181,7 @@ public class HomeController {
             model.addAttribute("me", profiles.profile().data());
             model.addAttribute("campuses", pages.campuses());
             model.addAttribute("itemStatuses", List.of("待审核", "在售", "已锁定", "已完成", "已下架", "审核未通过"));
-            model.addAttribute("results", items.my(query).data());
+            model.addAttribute("results", pageWithinBounds(query, () -> items.my(query).data()));
         }
         return view(model, "profile", "个人中心");
     }
@@ -210,7 +210,7 @@ public class HomeController {
     @GetMapping("/pages/messages")
     public String messages(NotifyQuery query, Model model) {
         if (allowed(model, null, "/pages/messages")) {
-            model.addAttribute("results", notifications.list(query).data());
+            model.addAttribute("results", pageWithinBounds(query, () -> notifications.list(query).data()));
         }
         return view(model, "messages", "消息中心");
     }
@@ -236,7 +236,7 @@ public class HomeController {
     @GetMapping("/pages/admin/audit")
     public String adminAudit(AuditQuery query, Model model) {
         if (allowed(model, Role.ADMIN, "/pages/admin/audit")) {
-            model.addAttribute("results", audits.itemPending(query).data());
+            model.addAttribute("results", pageWithinBounds(query, () -> audits.itemPending(query).data()));
         }
         return view(model, "admin-audit", "内容审核后台");
     }
@@ -264,7 +264,7 @@ public class HomeController {
     @GetMapping("/pages/admin/report")
     public String adminReport(ReportListQuery query, Model model) {
         if (allowed(model, Role.ADMIN, "/pages/admin/report")) {
-            model.addAttribute("results", reports.list(query).data());
+            model.addAttribute("results", pageWithinBounds(query, () -> reports.list(query).data()));
             model.addAttribute("reportStatus", query.getStatus());
         }
         return view(model, "admin-report", "举报处理");
@@ -278,7 +278,7 @@ public class HomeController {
             model.addAttribute("logFrom", query.getFrom() == null ? "" : query.getFrom().format(LOG_TIME));
             model.addAttribute("logTo", query.getTo() == null ? "" : query.getTo().format(LOG_TIME));
             try {
-                model.addAttribute("results", logs.query(query).data());
+                model.addAttribute("results", pageWithinBounds(query, () -> logs.query(query).data()));
             } catch (BizException failure) {
                 // 区间填反属于用户输入问题，给回提示比抛到全局处理器留一个空白页更好。
                 if (failure.resultCode() != ResultCode.PARAM_ERROR) {
@@ -303,7 +303,7 @@ public class HomeController {
             model.addAttribute("userScope", current);
             model.addAttribute("userQuery", query);
             model.addAttribute("campuses", pages.campuses());
-            model.addAttribute("results", accounts.list(query).data());
+            model.addAttribute("results", pageWithinBounds(query, () -> accounts.list(query).data()));
         }
         return view(model, "admin-account", "账号与认证");
     }
@@ -368,6 +368,17 @@ public class HomeController {
         }
         model.addAttribute("activePage", key);
         return view(model, "module", module.title());
+    }
+
+    // 仅页面导航在末页清空后回退。JSON 的越界分页契约保持不变。
+    private static <T> Page<T> pageWithinBounds(edu.csu.campusloop.query.PageQuery query,
+                                                java.util.function.Supplier<Page<T>> fetch) {
+        Page<T> result = fetch.get();
+        if (result != null && result.page() > Math.max(1, result.pages())) {
+            query.setPage(Math.max(1, result.pages()));
+            return fetch.get();
+        }
+        return result;
     }
 
     private static void dates(Model model) {

@@ -81,7 +81,7 @@ public class SkillServiceImpl implements SkillService {
         filters.restrictTo("mine".equals(filters.getScope()) ? UserContext.require().userId() : null);
         filters.setProficiency(optional(filters.getProficiency()));
         return Result.ok(PageUtils.load(skills.countPublic(filters), filters,
-                () -> skills.findPublic(filters, PageUtils.offset(filters), PageUtils.pageSize(filters))));
+                () -> skills.findPublic(UserContext.current() == null ? null : UserContext.current().userId(), filters, PageUtils.offset(filters), PageUtils.pageSize(filters))));
     }
 
     /** API-018：开放技能可查；已关闭技能仅本人可见。互补说明按最小可核对口径生成。 */

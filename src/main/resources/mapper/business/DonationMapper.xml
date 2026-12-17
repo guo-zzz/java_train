@@ -106,13 +106,17 @@
         SELECT COUNT(*) <include refid="summaryFrom"/>
         <if test="donorId != null">AND d.`donor_id` = #{donorId}</if>
         <if test="clubId != null">AND d.`club_id` = #{clubId}</if>
-        <if test="status != null">AND d.`status` = #{status}</if>
+        <if test="query.status != null">AND d.status = #{query.status}</if>
+        <if test="query.from != null">AND d.received_at &gt;= #{query.from}</if>
+        <if test="query.to != null">AND d.received_at &lt; DATE_ADD(#{query.to}, INTERVAL 1 DAY)</if>
     </select>
     <select id="findList" resultMap="summary">
         SELECT <include refid="summaryColumns"/> <include refid="summaryFrom"/>
         <if test="donorId != null">AND d.`donor_id` = #{donorId}</if>
         <if test="clubId != null">AND d.`club_id` = #{clubId}</if>
-        <if test="status != null">AND d.`status` = #{status}</if>
+        <if test="query.status != null">AND d.status = #{query.status}</if>
+        <if test="query.from != null">AND d.received_at &gt;= #{query.from}</if>
+        <if test="query.to != null">AND d.received_at &lt; DATE_ADD(#{query.to}, INTERVAL 1 DAY)</if>
         ORDER BY d.`created_at` DESC, d.`id` DESC LIMIT #{limit} OFFSET #{offset}
     </select>
     <select id="findSummary" resultMap="summary">

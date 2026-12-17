@@ -7,6 +7,7 @@ public record SkillSummary(
     String proficiency,
     String description,
     Integer status,
-    String publisherAlias
+    String publisherAlias,
+    boolean mine
 ) {
 }

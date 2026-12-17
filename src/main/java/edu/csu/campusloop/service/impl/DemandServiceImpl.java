@@ -104,7 +104,7 @@ public class DemandServiceImpl implements DemandService {
         var row = validatedRow(input.demandType(), input.courseId(), input.categoryId(), input.title(),
                 input.specKey(), input.budgetMin(), input.budgetMax(), input.campus(), input.deadline(),
                 input.accessoryHint(), input.description(), now);
-        List<DemandSummary> similar = demands.findSimilar(user.userId(), row.campus, row.categoryId,
+        List<DemandSummary> similar = demands.findSimilar(user.userId(), row.campus, row.categoryId, row.courseId,
                 row.specKey, null, now);
         if (!similar.isEmpty() && !Boolean.TRUE.equals(input.confirmSimilar())) {
             throw new BizException(ResultCode.SIMILAR_DEMAND, similar);
@@ -136,7 +136,7 @@ public class DemandServiceImpl implements DemandService {
         var row = validatedRow(input.demandType(), input.courseId(), input.categoryId(), input.title(),
                 input.specKey(), input.budgetMin(), input.budgetMax(), input.campus(), input.deadline(),
                 input.accessoryHint(), input.description(), now);
-        List<DemandSummary> similar = demands.findSimilar(user.userId(), row.campus, row.categoryId,
+        List<DemandSummary> similar = demands.findSimilar(user.userId(), row.campus, row.categoryId, row.courseId,
                 row.specKey, current.id, now);
         if (!similar.isEmpty() && !Boolean.TRUE.equals(input.confirmSimilar())) {
             throw new BizException(ResultCode.SIMILAR_DEMAND, similar);
@@ -197,7 +197,7 @@ public class DemandServiceImpl implements DemandService {
         if ("hot".equals(scope)) {
             var now = TimeUtil.now();
             long total = demands.countPublic(campus, categoryId, now);
-            return Result.ok(PageUtils.load(total, query, () -> demands.findPublic(campus, categoryId, now,
+            return Result.ok(PageUtils.load(total, query, () -> demands.findPublic(UserContext.current() == null ? null : UserContext.current().userId(), campus, categoryId, now,
                     PageUtils.offset(query), PageUtils.pageSize(query))));
         }
         var user = UserContext.require();
@@ -362,7 +362,7 @@ public class DemandServiceImpl implements DemandService {
         }
     }
 
-    private static boolean compatible(Item item, Demand demand) {
+    private boolean compatible(Item item, Demand demand) {
         if (!Objects.equals(item.categoryId, demand.categoryId)) {
             return false;
         }
@@ -370,7 +370,7 @@ public class DemandServiceImpl implements DemandService {
             return false;
         }
         if (demand.specKey == null || item.specKey == null
-                || !edu.csu.campusloop.util.Specification.key(demand.specKey).equals(edu.csu.campusloop.util.Specification.key(item.specKey))) {
+                || !demandMatches.sameSpecification(demand.id, item.id)) {
             return false;
         }
         if (!Objects.equals(item.campus, demand.campus)) {

@@ -84,8 +84,8 @@ public class OrderServiceImpl implements OrderService {
         if (o.demandId != null) {
             var d = demand(o);
             isTrue(target.campus.equals(d.campus) && (d.categoryId == null || d.categoryId.equals(target.categoryId))
-                    && (d.courseId == null || d.courseId.equals(target.courseId))
-                    && (d.specKey == null || Specification.key(d.specKey).equals(Specification.key(target.specKey))), SPEC_MISMATCH);
+                    && (d.courseId == null || d.courseId.equals(target.courseId)), SPEC_MISMATCH);
+            // orderMatch 在占用匹配记录时原子复核规格。
             budget(d, target.price);
             isTrue(matches.orderMatch(d.id, target.id, target.ownerId) == 1, SPEC_MISMATCH);
         }

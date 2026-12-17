@@ -6,3 +6,14 @@
     <div><label class="form-label" for="to">结束日期</label><input class="form-control" id="to" name="to" type="date" value="${dateTo}" required></div>
     <button class="btn btn-primary" type="submit" data-export="/api/donation/ledger/export">导出 Excel</button>
 </form>
+
+<section class="panel padded section-gap" data-ledger-list>
+    <h2>入库记录</h2>
+    <p role="status" data-ledger-count>正在读取…</p>
+    <div class="table-responsive">
+        <table class="table app-table">
+            <thead><tr><th>编号</th><th>物品</th><th>入库时间</th><th>凭证</th></tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</section>

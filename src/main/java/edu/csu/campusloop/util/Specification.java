@@ -18,6 +18,6 @@ public final class Specification {
             }
             folded.append(ch);
         }
-        return folded.toString().toLowerCase(Locale.ROOT);
+        return java.text.Normalizer.normalize(folded.toString().toLowerCase(Locale.ROOT), java.text.Normalizer.Form.NFC);
     }
 }

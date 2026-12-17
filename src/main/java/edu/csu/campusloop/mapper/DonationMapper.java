@@ -22,10 +22,10 @@ public interface DonationMapper {
                 @Param("remark") String remark);
 
     long countList(@Param("donorId") Integer donorId, @Param("clubId") Integer clubId,
-                   @Param("status") Integer status);
+                   @Param("query") edu.csu.campusloop.query.DonationListQuery query);
     java.util.List<edu.csu.campusloop.vo.DonationSummary> findList(@Param("donorId") Integer donorId,
                                                                    @Param("clubId") Integer clubId,
-                                                                   @Param("status") Integer status,
+                                                                   @Param("query") edu.csu.campusloop.query.DonationListQuery query,
                                                                    @Param("offset") long offset,
                                                                    @Param("limit") int limit);
     edu.csu.campusloop.vo.DonationSummary findSummary(@Param("id") Integer id);

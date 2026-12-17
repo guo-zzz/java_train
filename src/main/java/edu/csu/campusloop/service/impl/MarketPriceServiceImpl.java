@@ -143,13 +143,13 @@ public class MarketPriceServiceImpl implements MarketPriceService {
     static String cacheKey(String specKey, Integer courseId, Integer categoryId) {
         String canonical = (courseId == null ? "" : courseId.toString()) + "|" + cacheSpecKey(specKey) + "|"
                 + (categoryId == null ? "" : categoryId.toString());
-        return RedisKeys.marketPrice(HashUtil.sha256(canonical));
+        return RedisKeys.marketPrice(HashUtil.sha256("v111|" + canonical));
     }
 
     /**
      * 缓存键中的规格规范化：去首尾空白、全角 ASCII 转半角、统一小写。
      * 只用于缓存键摘要，不改变传给 SQL 的等值参数（物品写入路径也只做 strip，库表列为
-     * utf8mb4_0900_ai_ci，大小写/全半角按同一规格匹配）；这样大小写或全半角不同的查询
+     * 查询显式使用 utf8mb4_0900_as_ci，区分重音并忽略大小写及宽度）；这样大小写或全半角不同的查询
      * 共享同一缓存键，异常成交失效时也会被同一组受影响键覆盖。
      */
     static String cacheSpecKey(String specKey) {

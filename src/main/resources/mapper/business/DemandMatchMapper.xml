@@ -36,9 +36,18 @@
             <arg column="supplier_alias" javaType="java.lang.String"/>
         </constructor>
     </resultMap>
+    <!-- 同一个 SQL 谓词裁决自动匹配、主动响应、匹配展示和下单，避免数据库与 Java 排序差异。 -->
+    <sql id="sameSpec">TRIM(d.spec_key) COLLATE utf8mb4_0900_as_ci = TRIM(i.spec_key)</sql>
+    <select id="sameSpecification" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM demand d JOIN item i ON i.id=#{itemId}
+                      WHERE d.id=#{demandId} AND <include refid="sameSpec"/>)
+    </select>
     <sql id="viewColumns">
         m.`id` AS `match_id`, m.`demand_id`, m.`item_id`, i.`title` AS `item_title`,
-        m.`source`, m.`status`, m.`match_reason` AS `reason`, m.`created_at`,
+        m.`source`,
+        CASE WHEN m.status IN (0,1) AND (i.id IS NULL OR i.is_deleted=1 OR NOT (<include refid="sameSpec"/>))
+             THEN 4 ELSE m.status END AS status,
+        m.`match_reason` AS `reason`, m.`created_at`,
         d.`title` AS `demand_title`, d.`deadline` AS `demand_deadline`, d.`status` AS `demand_status`,
         ru.`public_alias` AS `requester_alias`, su.`public_alias` AS `supplier_alias`
     </sql>
@@ -112,8 +121,10 @@
           AND status IN (0, 1, 2) AND is_deleted = 0
     </update>
     <update id="orderMatch">
-        UPDATE demand_match SET status=2 WHERE demand_id=#{demand} AND item_id=#{item}
-        AND supplier_id=#{owner} AND status IN (0,1) AND is_deleted=0
+        UPDATE demand_match m JOIN demand d ON d.id=m.demand_id JOIN item i ON i.id=m.item_id
+        SET m.status=2 WHERE m.demand_id=#{demand} AND m.item_id=#{item}
+        AND m.supplier_id=#{owner} AND m.status IN (0,1) AND m.is_deleted=0
+        AND <include refid="sameSpec"/>
     </update>
     <update id="releaseMatch">
         UPDATE demand_match m JOIN demand d ON d.id=m.demand_id
@@ -123,7 +134,7 @@
     <select id="candidates" resultMap="row">
         SELECT d.id AS demand_id, i.id AS item_id, i.owner_id AS supplier_id, m.id
         FROM demand d JOIN item i ON d.category_id=i.category_id AND d.campus=i.campus
-          AND d.spec_key=i.spec_key AND (d.course_id IS NULL OR d.course_id=i.course_id)
+          AND <include refid="sameSpec"/> AND (d.course_id IS NULL OR d.course_id=i.course_id)
         LEFT JOIN demand_match m ON m.demand_id=d.id AND m.item_id=i.id
         WHERE d.is_deleted=0 AND i.is_deleted=0 AND d.status=1 AND d.deadline>NOW()
           AND i.status=1 AND d.user_id!=i.owner_id AND (m.id IS NULL OR m.status=4)

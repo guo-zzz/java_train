@@ -9,6 +9,7 @@ import java.util.List;
 
 @Mapper
 public interface DemandMatchMapper {
+    boolean sameSpecification(@Param("demandId") Integer demandId, @Param("itemId") Integer itemId);
     DemandMatch findById(@Param("id") Integer id);
     int insert(DemandMatch row);
     List<DemandMatch> candidates(@Param("demandId") Integer demandId, @Param("itemId") Integer itemId,

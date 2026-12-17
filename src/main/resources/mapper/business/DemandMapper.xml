@@ -47,6 +47,7 @@
             <arg column="accessory_hint" javaType="java.lang.String"/>
             <arg column="description" javaType="java.lang.String"/>
             <arg column="created_at" javaType="java.time.LocalDateTime"/>
+            <arg column="mine" javaType="_boolean"/>
         </constructor>
     </resultMap>
 
@@ -135,7 +136,7 @@
         <if test="categoryId != null">AND d.`category_id` = #{categoryId}</if>
     </select>
     <select id="findPublic" resultMap="summary">
-        SELECT <include refid="summaryColumns"/>
+        SELECT <include refid="summaryColumns"/>, (d.user_id &lt;=> #{viewerId}) AS mine
         <include refid="summaryFrom"/>
         AND d.`status` = 1 AND d.`deadline` &gt; #{now}
         <if test="campus != null">AND d.`campus` = #{campus}</if>
@@ -150,7 +151,7 @@
         <if test="categoryId != null">AND d.`category_id` = #{categoryId}</if>
     </select>
     <select id="findMine" resultMap="summary">
-        SELECT <include refid="summaryColumns"/>
+        SELECT <include refid="summaryColumns"/>, TRUE AS mine
         <include refid="summaryFrom"/>
         AND d.`user_id` = #{userId}
         <if test="campus != null">AND d.`campus` = #{campus}</if>
@@ -159,33 +160,34 @@
         LIMIT #{limit} OFFSET #{offset}
     </select>
     <select id="findSimilar" resultMap="summary">
-        SELECT <include refid="summaryColumns"/>
+        SELECT <include refid="summaryColumns"/>, TRUE AS mine
         <include refid="summaryFrom"/>
         AND d.`user_id` = #{userId}
         AND d.`campus` = #{campus}
         AND d.`category_id` = #{categoryId}
-        AND d.`spec_key` = #{specKey}
+        AND d.course_id &lt;=> #{courseId}
+        AND TRIM(d.`spec_key`) COLLATE utf8mb4_0900_as_ci = #{specKey}
         AND d.`status` IN (0, 1)
         AND (d.`status` = 0 OR d.`deadline` &gt; #{now})
         <if test="excludeId != null">AND d.`id` &lt;&gt; #{excludeId}</if>
         ORDER BY d.`created_at` DESC, d.`id` DESC
     </select>
     <select id="findSummary" resultMap="summary">
-        SELECT <include refid="summaryColumns"/>
+        SELECT <include refid="summaryColumns"/>, TRUE AS mine
         <include refid="summaryFrom"/>
         AND d.`id` = #{id}
     </select>
 
     <select id="findHot" resultMap="hot">
-        SELECT d.`campus`, d.`category_id`, d.`course_id`, d.`spec_key`,
+        SELECT d.`campus`, d.`category_id`, d.`course_id`, MIN(d.`spec_key` COLLATE utf8mb4_bin) AS spec_key,
                MIN(d.`deadline`) AS `deadline`, COUNT(DISTINCT d.`user_id`) AS `unmet_count`
         FROM `demand` d
         WHERE d.`status` = 1 AND d.`deadline` &gt; #{now} AND d.`is_deleted` = 0
           AND d.`campus` = #{campus}
         <if test="categoryId != null">AND d.`category_id` = #{categoryId}</if>
-        GROUP BY d.`campus`, d.`category_id`, d.`course_id`, d.`spec_key`
+        GROUP BY d.`campus`, d.`category_id`, d.`course_id`, TRIM(d.`spec_key`) COLLATE utf8mb4_0900_as_ci
         ORDER BY `unmet_count` DESC, `deadline` ASC,
-                 d.`category_id` ASC, d.`course_id` ASC, d.`spec_key` ASC
+                 d.`category_id` ASC, d.`course_id` ASC, MIN(d.`spec_key` COLLATE utf8mb4_bin) ASC
     </select>
 
     <select id="dueIds" resultType="int">

@@ -148,6 +148,49 @@
             ? event.target.closest(selector) : null;
     }
 
+    // 审核、撤回等操作可能移除末页的最后一条记录，回到最近的非空页。
+    function pageLoader(root, endpoint, render, size = 12) {
+        const nav = node("nav", "page-controls");
+        nav.dataset.pager = "";
+        nav.setAttribute("aria-label", "列表分页");
+        root.append(nav);
+        let current = 1, sequence = 0;
+        async function load(page = current) {
+            const request = ++sequence;
+            root.setAttribute("aria-busy", "true");
+            try {
+                const read = n => {
+                    const path = typeof endpoint === "function" ? endpoint() : endpoint;
+                    return api(path + (path.includes("?") ? "&" : "?") + new URLSearchParams({page:n, pageSize:size}));
+                };
+                let data = await read(page);
+                if (request !== sequence) return;
+                if (page > Math.max(1, data.pages)) data = await read(Math.max(1, data.pages));
+                if (request !== sequence) return;
+                current = data.page;
+                render(data);
+                pager(root, data, n => "#" + n);
+            } catch (err) {
+                if (request === sequence) {
+                    nav.replaceChildren();
+                    root.querySelector("tbody")?.replaceChildren();
+                    const message = root.querySelector("[data-demand-status], [data-ledger-count], [data-template-total]");
+                    if (message) message.textContent = "加载失败，请检查筛选条件后重试。";
+                    showError(err);
+                }
+            } finally {
+                if (request === sequence) root.removeAttribute("aria-busy");
+            }
+        }
+        nav.addEventListener("click", event => {
+            const link = ordinaryClick(event, "a[data-page]");
+            if (!link) return;
+            event.preventDefault();
+            load(Number(link.dataset.page));
+        });
+        return load;
+    }
+
     const catalog = document.querySelector("[data-catalog]");
     if (catalog) {
         const form = document.querySelector("#catalog-form");
@@ -566,11 +609,17 @@
         }
 
         async function submit(ids, pass, text) {
-            const data = await api("/api/admin/item/audit", { method: "POST", operation: "item-audit",
+            const auditResult = await api("/api/admin/item/audit", { method: "POST", operation: "item-audit",
                 body: { ids, pass, remark: text || null } });
-            showResults(data);
+            showResults(auditResult);
             const query = new URLSearchParams(location.search);
-            renderPage(await api("/api/admin/item/pending?" + query));
+            let data = await api("/api/admin/item/pending?" + query);
+            if (data.page > Math.max(data.pages, 1)) {
+                query.set("page", Math.max(data.pages, 1));
+                data = await api("/api/admin/item/pending?" + query);
+                history.replaceState(null, "", context + "/pages/admin/audit?" + query);
+            }
+            renderPage(data);
         }
 
         function closeReason() {
@@ -699,23 +748,13 @@
             reasonField.value = "";
         }
 
-        async function loadDemand() {
-            demandAudit.setAttribute("aria-busy", "true");
-            status.textContent = "正在加载待审求物…";
-            try {
-                const page = await api("/api/admin/demand/pending?page=1&pageSize=20");
-                tbody.replaceChildren(...page.list.map(demandRow));
-                table.hidden = page.list.length === 0;
-                total.textContent = page.total + " 条待审";
-                status.textContent = page.list.length === 0 ? "当前没有待审求物。" : "";
-            } catch (error) {
-                table.hidden = true;
-                total.textContent = "加载失败";
-                status.textContent = "加载待审求物失败：" + error.message;
-            } finally {
-                demandAudit.removeAttribute("aria-busy");
-            }
-        }
+        const loadDemand = pageLoader(demandAudit, "/api/admin/demand/pending", page => {
+            closeDemandReason();
+            tbody.replaceChildren(...page.list.map(demandRow));
+            table.hidden = page.list.length === 0;
+            total.textContent = page.total + " 条待审";
+            status.textContent = page.list.length ? "" : "当前没有待审求物。";
+        }, 20);
 
         async function auditDemand(demandId, pass, remark) {
             const body = { demandId: Number(demandId), pass };
@@ -957,6 +996,41 @@
         syncTabs();
     }
 
+    // 字典、课程与社团为全量小目录。筛选及翻页只隐藏行，不丢弃原有的编辑事件。
+    for (const body of document.querySelectorAll("[data-dict-rows], [data-course-rows], [data-club-rows]")) {
+        const table = body.closest(".table-responsive");
+        const search = node("input", "form-control my-2");
+        search.type = "search";
+        search.placeholder = "筛选当前目录";
+        search.setAttribute("aria-label", "按名称或内容筛选当前目录");
+        const nav = node("nav", "page-controls");
+        nav.setAttribute("aria-label", "目录分页");
+        table.before(search);
+        table.after(nav);
+        function display(number = 1) {
+            const query = search.value.trim().toLowerCase();
+            const rows = Array.from(body.rows);
+            const matches = rows.filter(row => row.textContent.toLowerCase().includes(query));
+            const pages = Math.ceil(matches.length / 12);
+            const page = Math.min(number, Math.max(pages, 1));
+            rows.forEach(row => row.hidden = true);
+            matches.slice((page-1)*12, page*12).forEach(row => row.hidden = false);
+            nav.replaceChildren();
+            const move = (label, n) => {
+                const b = node("button", "btn btn-outline-primary btn-sm", label);
+                b.type = "button";
+                b.onclick = () => display(n);
+                nav.append(b);
+            };
+            if (page > 1) move("上一页", page-1);
+            nav.append(node("span", "", pages ? "第 " + page + " / " + pages + " 页" : "暂无匹配项"));
+            if (page < pages) move("下一页", page+1);
+        }
+        search.addEventListener("input", () => display());
+        new MutationObserver(() => display()).observe(body, {childList:true});
+        display();
+    }
+
     const templateAdmin = document.querySelector("[data-template-admin]");
     if (templateAdmin) {
         const form = document.querySelector("[data-template-form]");
@@ -988,21 +1062,15 @@
             return tr;
         }
 
-        async function loadTemplates() {
-            templateAdmin.setAttribute("aria-busy", "true");
-            try {
-                const page = await api("/api/template/list?pageSize=100");
-                const rows = page.list.map(templateRow);
-                rowsBody.replaceChildren(...rows);
-                templateAdmin.querySelector("[data-template-table]").hidden = rows.length === 0;
-                templateAdmin.querySelector("[data-template-empty]").hidden = rows.length > 0;
-                templateAdmin.querySelector("[data-template-total]").textContent = page.total + " 项";
-            } catch (error) {
-                showError(error);
-            } finally {
-                templateAdmin.removeAttribute("aria-busy");
-            }
-        }
+        const loadTemplates = pageLoader(templateAdmin, "/api/template/list", page => {
+            const rows = page.list.map(templateRow);
+            rowsBody.replaceChildren(...rows);
+            templateAdmin.querySelector("[data-template-table]").hidden = !rows.length;
+            templateAdmin.querySelector("[data-template-empty]").hidden = rows.length > 0;
+            templateAdmin.querySelector("[data-template-total]").textContent = page.total + " 项";
+        });
+
+        loadTemplates();
 
         function openTemplateForm(row) {
             editing = row ? row.templateId : null;
@@ -1617,6 +1685,23 @@
     }
 
     const ledger = document.querySelector("#ledger-form");
+    if (ledger) {
+        const section = document.querySelector("[data-ledger-list]");
+        const refresh = pageLoader(section, () => "/api/donation/list?status=2&" + parameters(ledger), data => {
+            section.querySelector("[data-ledger-count]").textContent = data.total ? "共 " + data.total + " 条" : "所选日期暂无入库记录。";
+            section.querySelector("tbody").replaceChildren(...data.list.map(row => {
+                const tr = node("tr");
+                for (const value of [row.donationId, row.itemTitle, row.receivedAt,
+                    ["未生成","生成中","可下载","生成失败"][row.certificateStatus]])
+                    tr.append(node("td", "", value));
+                return tr;
+            }));
+        });
+        ledger.addEventListener("change", () => {
+            if (ledger.reportValidity()) refresh(1);
+        });
+        refresh();
+    }
     ledger?.addEventListener("submit", event => {
         event.preventDefault();
         download(ledger.querySelector("[data-export]"), ledger);
@@ -2009,6 +2094,7 @@
             if (statusFilter.value) query.set("status", statusFilter.value);
             try {
                 const page = await api("/api/departure/my?" + query);
+                if (page.page > Math.max(1, page.pages)) return loadList(Math.max(1, page.pages));
                 rows.replaceChildren(...page.list.map(listRow));
                 table.hidden = page.list.length === 0;
                 empty.hidden = page.list.length > 0;
@@ -2359,6 +2445,7 @@
             if (statusFilter.value !== "") query.set("status", statusFilter.value);
             try {
                 const page = await api("/api/donation/list?" + query);
+                if (page.page > Math.max(1, page.pages)) return loadDonations(Math.max(1, page.pages));
                 const list = page.list || [];
                 pageNumber = page.page || number;
                 rows.replaceChildren(...list.map(donationRow));
@@ -2614,6 +2701,7 @@
             if (statusFilter.value !== "") query.set("status", statusFilter.value);
             try {
                 const page = await api("/api/activity/list?" + query);
+                if (page.page > Math.max(1, page.pages)) return loadActivities(Math.max(1, page.pages));
                 const list = page.list || [];
                 listPage = page.page || number;
                 cards.replaceChildren(...list.map(activityCard));

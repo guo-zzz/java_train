@@ -115,13 +115,11 @@ window.initTrade = function ({api, context, node, toast, showError, withButton, 
         button(box, "下载交接二维码", () => api("/api/" + kind + "/qrcode?" + new URLSearchParams(key), {file:true}));
         const token = field(box, "当面扫码后粘贴二维码内容或核销码", "password");
         token.autocomplete = "off";
+        window.handoverScanner.mount(box, token, key, node);
         button(box, "已交接，确认核销", async () => {
-            let verifyCode = token.value.trim();
-            if (verifyCode.startsWith("{")) {
-                try { verifyCode = JSON.parse(verifyCode).verifyCode; }
-                catch { throw new ApiError("请粘贴完整的二维码内容。"); }
-            }
-            if (!verifyCode) throw new ApiError("请输入核销码。");
+            let verifyCode;
+            try { verifyCode = window.handoverScanner.parse(token.value, key, true); }
+            catch (error) { throw new ApiError(error.message); }
             if (confirm("请确认已当面交接物品，核销后不能撤销。")) await change(kind + "/verify", {...key, verifyCode});
         }, "primary");
     }
@@ -239,11 +237,13 @@ window.initTrade = function ({api, context, node, toast, showError, withButton, 
                         orderId:Number(order.value),party:party.value,evidence:evidence.value});
                 },"outline-danger");
             }
+            if (page > Math.max(1, data.pages)) return load(tab, Math.max(1, data.pages));
             const rows = data.list || data;
             if (!rows.length) list.append(node("p", "text-secondary", "暂无记录"));
             rows.forEach(render);
             const nav = node("div");
             if (page > 1) button(nav,"上一页",() => load(tab,page-1));
+            if (data.pages) nav.append(node("span", "mx-2", "第 " + page + " / " + data.pages + " 页"));
             if (page < data.pages) button(nav,"下一页",() => load(tab,page+1));
             list.append(nav);
         } catch (error) {

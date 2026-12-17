@@ -54,6 +54,7 @@
             <arg column="description" javaType="java.lang.String"/>
             <arg column="status" javaType="java.lang.Integer"/>
             <arg column="publisher_alias" javaType="java.lang.String"/>
+            <arg column="mine" javaType="_boolean"/>
         </constructor>
     </resultMap>
 
@@ -78,7 +79,7 @@
 
     <select id="findPublic" resultMap="summary">
         SELECT s.`id`, s.`name`, s.`skill_type`, s.`proficiency`, s.`description`, s.`status`,
-               u.`public_alias` AS `publisher_alias`
+               u.`public_alias` AS `publisher_alias`, (s.user_id &lt;=> #{viewerId}) AS mine
         FROM `skill` s
         LEFT JOIN `user` u ON u.id = s.user_id
         <include refid="publicFilters"/>

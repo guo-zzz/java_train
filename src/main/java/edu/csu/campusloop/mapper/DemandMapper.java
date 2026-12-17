@@ -29,7 +29,8 @@ public interface DemandMapper {
 
     long countPublic(@Param("campus") String campus, @Param("categoryId") Integer categoryId,
                      @Param("now") LocalDateTime now);
-    List<DemandSummary> findPublic(@Param("campus") String campus, @Param("categoryId") Integer categoryId,
+    List<DemandSummary> findPublic(@Param("viewerId") Integer viewerId,
+                                   @Param("campus") String campus, @Param("categoryId") Integer categoryId,
                                    @Param("now") LocalDateTime now,
                                    @Param("offset") long offset, @Param("limit") int limit);
     long countMine(@Param("userId") Integer userId, @Param("campus") String campus,
@@ -39,7 +40,7 @@ public interface DemandMapper {
                                  @Param("offset") long offset, @Param("limit") int limit);
     List<DemandSummary> findSimilar(@Param("userId") Integer userId, @Param("campus") String campus,
                                     @Param("categoryId") Integer categoryId,
-                                    @Param("specKey") String specKey,
+                                    @Param("courseId") Integer courseId, @Param("specKey") String specKey,
                                     @Param("excludeId") Integer excludeId,
                                     @Param("now") LocalDateTime now);
     DemandSummary findSummary(@Param("id") Integer id);

@@ -23,7 +23,7 @@ public final class RedisKeys {
     public static String hotSearch() { return "hot:search"; }
     public static String activityQuota(int id) { return "activity:quota:" + id; }
     public static String verifyCode(String emailHash) { return "verify:code:" + emailHash; }
-    public static String hotDemand(String campus, int categoryId) { return "hot:demand:" + campus + ":" + categoryId; }
+    public static String hotDemand(String campus, int categoryId) { return "hot:demand:v111:" + campus + ":" + categoryId; }
     public static String marketPrice(String specHash) { return "market:price:" + specHash; }
     public static String chatRate(int userId, long minute) { return "rate:chat:" + userId + ":" + minute; }
     public static String mailRate(String emailHash) { return "rate:mail:" + emailHash; }

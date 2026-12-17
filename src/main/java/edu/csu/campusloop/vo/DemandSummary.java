@@ -19,6 +19,7 @@ public record DemandSummary(
     @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal budgetMax,
     String accessoryHint,
     String description,
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime createdAt
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime createdAt,
+    boolean mine
 ) {
 }

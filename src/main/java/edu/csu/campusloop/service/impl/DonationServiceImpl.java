@@ -119,9 +119,11 @@ public class DonationServiceImpl implements DonationService {
         Integer donorId = user.role() == Role.STUDENT ? user.userId() : null;
         Integer clubId = user.role() == Role.CLUB ? user.clubId() : null;
         BizException.isTrue(user.role() != Role.CLUB || clubId != null, ResultCode.FORBIDDEN);
-        long total = donations.countList(donorId, clubId, status);
+        BizException.isTrue(query.getFrom() == null || query.getTo() == null
+                || !query.getFrom().isAfter(query.getTo()), ResultCode.PARAM_ERROR);
+        long total = donations.countList(donorId, clubId, query);
         return Result.ok(PageUtils.load(total, query,
-                () -> donations.findList(donorId, clubId, status, PageUtils.offset(query), PageUtils.pageSize(query))));
+                () -> donations.findList(donorId, clubId, query, PageUtils.offset(query), PageUtils.pageSize(query))));
     }
 
     /** API-022：本社团审核。通过只推进到待收货；拒收释放占用并让物品恢复可流转。 */

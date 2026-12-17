@@ -46,7 +46,7 @@
           AND o.finished_at &lt;= #{now}
           AND i.is_deleted = 0
           AND i.trade_mode = 'consign'
-          AND i.spec_key = #{specKey}
+          AND TRIM(i.spec_key) COLLATE utf8mb4_0900_as_ci = #{specKey}
           <if test="courseId != null">
             AND i.course_id = #{courseId}
           </if>

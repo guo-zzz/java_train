@@ -137,7 +137,7 @@ window.initCommunity = ({api, context, node, toast, showError, withButton}) => {
         const skillId = r.skillId;
         const a = card(r.name, (r.skillType ? "我需要" : "我提供") + (r.status ? "" : " · 已关闭"),
             r.description, [r.proficiency, r.publisherAlias].filter(Boolean).join(" · "));
-        if (tab === "mine") {
+        if (student && r.mine) {
             a.append(button("编辑", () => skillForm(r)), r.status ?
                 button("关闭", () => done("skill/close", {skillId})) :
                 button("重新开放", () => done("skill/update", {skillId,status:1})));
@@ -226,7 +226,7 @@ window.initCommunity = ({api, context, node, toast, showError, withButton}) => {
                 options("campuses").find(o => o[0] === d.campus)?.[1],d.deadline]
                 .filter(Boolean).forEach(t => box.append(node("p","text-break",t)));
         }));
-        if (tab === "mine") {
+        if (student && r.mine) {
             if (r.status < 2) a.append(button("编辑", () => demandForm(r)), button("撤回", () => {
                 const reason = prompt("撤回原因（选填）");
                 if (reason !== null) return done("demand/withdraw", {demandId,reason});
@@ -328,6 +328,7 @@ window.initCommunity = ({api, context, node, toast, showError, withButton}) => {
         pager.replaceChildren();
         const result = await get(path, p);
         if (current !== revision) return;
+        if (n > Math.max(result.pages, 1)) return render(Math.max(result.pages, 1));
         const rows = Array.isArray(result) ? result : result.list;
         rows.forEach(draw);
         if (!rows.length) list.append(node("p","text-secondary","暂无记录"));

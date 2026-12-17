@@ -18,7 +18,8 @@ public interface SkillMapper {
 
     long countPublic(@Param("query") SkillQuery query);
 
-    List<SkillSummary> findPublic(@Param("query") SkillQuery query, @Param("offset") long offset,
+    List<SkillSummary> findPublic(@Param("viewerId") Integer viewerId,
+                                   @Param("query") SkillQuery query, @Param("offset") long offset,
                                   @Param("limit") int limit);
 
     boolean existsReverseOpen(@Param("userId") Integer userId, @Param("name") String name,
