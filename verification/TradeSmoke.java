@@ -282,6 +282,8 @@ class TradeSmoke extends FoundationSmoke {
             post(b,"skill/invitation/respond",Map.of("invitationId",invitation,"action","accept"),0);
             post(a,"skill/invitation/finish",Map.of("invitationId",invitation),0);
             require(post(b,"skill/invitation/finish",Map.of("invitationId",invitation),0).get("status").intValue()==2,"skill complete");
+            require(a.json("/api/skill/list",null,null,0).get("list").get(0).get("mine").asBoolean()==false,"other skill");
+            require(b.json("/api/skill/list",null,null,0).get("list").get(0).get("mine").asBoolean(),"own skill");
             int goods=item("calculus",ids[1]);
             db.update("UPDATE item SET spec_key='math-v2' WHERE id=?",goods);
             demand=post(a,"demand/publish",Map.of("demandType",1,"categoryId",11,"title","Calculus book",
@@ -298,6 +300,22 @@ class TradeSmoke extends FoundationSmoke {
             require(scalar("SELECT COUNT(*) FROM demand WHERE first_response_at IS NOT NULL AND id="+demand)==1,"response");
             for (var route : List.of("demand/list?scope=hot","demand/hot?campus=main","item/recommend","item/hot?campus=main"))
                 a.json("/api/"+route,null,null,0);
+            require(a.json("/api/demand/list?scope=mine",null,null,0).get("list").get(0).get("mine").asBoolean(),"own demand");
+            int accent=item("accent",ids[1]);
+            db.update("UPDATE item SET spec_key='cafe' WHERE id=?",accent);
+            var deadline=TimeUtil.now().plusDays(2).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+            int accentDemand=post(a,"demand/publish",Map.of("demandType",1,"categoryId",11,"title","Accent book",
+                    "specKey","café","campus","main","deadline",deadline),0).get("demandId").intValue();
+            post(client[3],"admin/demand/audit",Map.of("demandId",accentDemand,"pass",true),0);
+            require(scalar("SELECT COUNT(*) FROM demand_match WHERE demand_id="+accentDemand)==0,"accent not matched");
+            post(b,"demand/respond",Map.of("demandId",accentDemand,"itemId",accent),2017);
+            post(a,"order/create",Map.of("demandId",accentDemand,"itemId",accent,"tradeMode","consign"),2017);
+            db.update("UPDATE item SET spec_key='Ａ４' WHERE id=?",accent);
+            db.update("UPDATE demand SET spec_key='a4' WHERE id=?",accentDemand);
+            matching.reconcile(100);
+            require(scalar("SELECT COUNT(*) FROM demand_match WHERE demand_id="+accentDemand)==1,"width matched");
+            post(b,"demand/respond",Map.of("demandId",accentDemand,"itemId",accent),0);
+            post(a,"order/create",Map.of("demandId",accentDemand,"itemId",accent,"tradeMode","consign"),0);
             int session=post(a,"chat/open",Map.of("contextType","item","contextId",goods),0).get("sessionId").intValue();
             int message=post(a,"chat/send",Map.of("sessionId",session,"content","Is this available?",
                     "clientMessageId",UUID.randomUUID().toString()),0).get("messageId").intValue();
@@ -308,6 +326,23 @@ class TradeSmoke extends FoundationSmoke {
             post(b,"report/submit",report,0);
             post(b,"chat/block",Map.of("sessionId",session,"action","block"),0);
             post(b,"chat/block",Map.of("sessionId",session,"action","unblock"),0);
+            // 独立于统计夹具，以真实业务入口建立三种状态，再模拟时钟推进。
+            for (int phase=0; phase<=2; phase++) {
+                int timedItem=item("timed"+phase,ids[1]);
+                int timedOrder=post(a,"order/create",Map.of("itemId",timedItem,"tradeMode","consign"),0)
+                        .get("orderId").intValue();
+                if (phase>0) post(b,"order/confirm",Map.of("orderId",timedOrder,"agreedPrice","10.00"),0);
+                if (phase==2) {
+                    var appointment=Map.of("orderId",timedOrder,"appointmentAt",day+" 15:30:00","tradePlace","lib_main");
+                    post(a,"order/appoint",appointment,0);
+                    post(b,"order/appoint",appointment,0);
+                }
+                require(scalar("SELECT order_status FROM exchange_order WHERE id="+timedOrder)==phase,"before timeout");
+                clock.closeOrder(timedOrder,TimeUtil.now().plusDays(4));
+                clock.closeOrder(timedOrder,TimeUtil.now().plusDays(5));
+                require(scalar("SELECT order_status FROM exchange_order WHERE id="+timedOrder)==4,"after timeout");
+                require(scalar("SELECT COUNT(*) FROM item WHERE status=1 AND lock_type IS NULL AND lock_ref_id IS NULL AND id="+timedItem)==1,"timeout unlock");
+            }
             System.out.println("TRADE SMOKE PASS");
         }
     }

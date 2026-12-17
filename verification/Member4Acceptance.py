@@ -1066,7 +1066,7 @@ def test_stats_and_market(state):
     fday = fday_dt.date().isoformat()
     f_items = {}
     for key, campus in [("done", "main"), ("hand", "main"), ("confirmed", "main"), ("pending", "main"), ("cancelled", "south")]:
-        f_items[key] = new_item("m4_s1", spec="M4-FUNNEL", title=f"漏斗样本-{key}", campus=campus)
+        f_items[key] = new_item("m4_s2", spec="M4-FUNNEL", title=f"漏斗样本-{key}", campus=campus)
     f_appt = fday_dt + timedelta(hours=2)
     insert_order(f_items["done"], 50, "consign", 3, fday_dt + timedelta(hours=3), fday_dt, from_user="m4_s1", to_user="m4_s2",
                  appointment=f_appt, appointment_ok=1)
@@ -1075,6 +1075,18 @@ def test_stats_and_market(state):
     insert_order(f_items["confirmed"], 50, "consign", 1, None, fday_dt, from_user="m4_s1", to_user="m4_s2")
     insert_order(f_items["pending"], 50, "consign", 0, None, fday_dt, from_user="m4_s1", to_user="m4_s2")
     insert_order(f_items["cancelled"], 50, "consign", 4, None, fday_dt, from_user="m4_s1", to_user="m4_s2")
+    # 统计环境必须单独关闭 order-cron，避免历史队列在断言前被正常超时关闭。
+    # 保持进行中订单与占用相符，避免误触释放不存在的物品锁。
+    sql(f"""UPDATE item i JOIN exchange_order o ON o.item_id=i.id
+        SET i.status=IF(o.order_status=3,3,2),
+            i.lock_type=IF(o.order_status=3,NULL,'order'),
+            i.lock_ref_id=IF(o.order_status=3,NULL,o.id)
+        WHERE i.id IN ({','.join(str(f_items[k]) for k in ('done','hand','confirmed','pending'))})
+          AND o.order_status IN (0,1,2,3)""")
+    check.eq(int(scalar(f"""SELECT COUNT(*) FROM item i JOIN exchange_order o ON i.lock_ref_id=o.id
+        WHERE i.id IN ({','.join(str(f_items[k]) for k in ('hand','confirmed','pending'))})
+          AND i.status=2 AND i.lock_type='order' AND i.id=o.item_id AND i.owner_id=o.to_user_id""")),
+        3, "统计用的三笔未完结订单均有对应物品锁")
     funnel = ok(admin.get(f"/api/admin/stats/funnel?from={fday}&to={fday}&campus=ALL"), "转化漏斗返回四阶段")
     check.ok([p["stage"] for p in funnel] == ["发起流转", "确认接单", "进入面交", "完成核销"], "漏斗阶段名称与顺序")
     check.eq([p["count"] for p in funnel], [5, 3, 2, 1], "同一cohort漏斗计数：发起5→确认3→面交2→完成1，单调且取消不误计")
