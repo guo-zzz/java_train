@@ -1,0 +1,28 @@
+===== m4 baseline QA db rebuild campus_loop_qa_20261217 @ 2026-12-17 09:27:31 =====
+-- DROP/CREATE --
+drop/create exit=0
+-- schema.sql --
+schema exit=0
+-- data.sql --
+data exit=0
+-- verify --
++--------+
+| tables |
++--------+
+|     35 |
++--------+
++-------+
+| users |
++-------+
+|     0 |
++-------+
++-------+
+| clubs |
++-------+
+|     2 |
++-------+
++----------------+
+| item_templates |
++----------------+
+|              2 |
++----------------+
