@@ -11,6 +11,7 @@ import edu.csu.campusloop.entity.SysDict;
 import edu.csu.campusloop.entity.User;
 import edu.csu.campusloop.mapper.SysDictMapper;
 import edu.csu.campusloop.mapper.UserMapper;
+import edu.csu.campusloop.service.FileStorageService;
 import edu.csu.campusloop.service.ProfileService;
 import edu.csu.campusloop.service.impl.UserServiceImpl;
 import edu.csu.campusloop.vo.ProfileView;
@@ -35,12 +36,14 @@ class UserProfileUpdateTest {
     private SessionManager sessions;
     @Mock
     private ProfileService profiles;
+    @Mock
+    private FileStorageService storage;
 
     private UserServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new UserServiceImpl(users, dictionary, passwords, sessions, profiles);
+        service = new UserServiceImpl(users, dictionary, passwords, sessions, profiles, storage);
         UserContext.bind(new UserContext.Principal(2, Role.STUDENT, "main", null, 3));
     }
 

@@ -81,4 +81,13 @@ public class UiPageService {
         String type = path.endsWith(".png") ? "image/png" : path.endsWith(".webp") ? "image/webp" : "image/jpeg";
         return new FileStorageService.Download(files.load(path), "item-image", MediaType.parseMediaType(type), true);
     }
+
+    public FileStorageService.Download avatarImage(int userId) {
+        var user = users.findById(userId);
+        BizException.isTrue(user != null && user.avatarPath != null && !user.avatarPath.isBlank(),
+                ResultCode.NOT_FOUND);
+        String path = user.avatarPath;
+        String type = path.endsWith(".png") ? "image/png" : path.endsWith(".webp") ? "image/webp" : "image/jpeg";
+        return new FileStorageService.Download(files.load(path), "avatar", MediaType.parseMediaType(type), true);
+    }
 }

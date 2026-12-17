@@ -2,14 +2,27 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <div class="page-heading"><h1>个人中心</h1></div>
 <section class="panel padded profile-card">
-    <div><h2><c:out value="${profile.alias}"/></h2>
+    <div class="profile-identity">
+        <span class="profile-avatar-frame">
+            <c:choose>
+                <c:when test="${not empty me.avatarPath}">
+                    <img class="profile-avatar" data-profile-avatar src="${ctx}/pages/media/avatars/${me.userId}" alt="我的头像">
+                </c:when>
+                <c:otherwise>
+                    <img class="profile-avatar" data-profile-avatar alt="我的头像" hidden>
+                    <span class="profile-avatar profile-avatar-empty" data-profile-avatar-empty aria-hidden="true">无</span>
+                </c:otherwise>
+            </c:choose>
+        </span>
+        <div><h2><c:out value="${profile.alias}"/></h2>
         <p><span data-profile-campus><c:out value="${profile.campus}"/></span><c:if test="${verified}"> <span class="verification">已认证</span></c:if></p>
         <p class="profile-contact">联系方式 <span data-profile-phone><c:out value="${empty me.phone ? '未填写' : me.phone}"/></span></p></div>
+    </div>
     <div class="profile-credit"><span>信用分</span><strong><c:out value="${profile.creditScore}"/></strong></div>
 </section>
 <details class="panel padded section-gap" data-profile-edit>
     <summary>编辑资料</summary>
-    <p class="form-hint">仅校区与联系方式可自行修改。认证状态、信用分由系统生成，不能自改。</p>
+    <p class="form-hint">仅校区、联系方式与头像可自行修改。认证状态、信用分由系统生成，不能自改。</p>
     <form id="profile-form" class="mt-3" method="post" action="${ctx}/api/user/profile/update" novalidate>
         <label for="profile-campus" class="form-label">校区</label>
         <select id="profile-campus" class="form-select" name="campus">
@@ -19,6 +32,12 @@
         <label for="profile-phone" class="form-label mt-2">联系方式</label>
         <input id="profile-phone" class="form-control" name="phone" maxlength="32" placeholder="手机号或常用联系方式" value="<c:out value="${me.phone}"/>">
         <button class="btn btn-primary mt-3" type="submit">保存资料</button>
+    </form>
+    <form id="avatar-form" class="mt-3" method="post" action="${ctx}/api/user/avatar" enctype="multipart/form-data" novalidate>
+        <label for="avatar-file" class="form-label">更换头像</label>
+        <input class="form-control" id="avatar-file" name="file" type="file" accept="image/jpeg,image/png,image/webp" required>
+        <p class="form-hint">支持 JPG、PNG、WebP，单张不超过 2 MB。上传成功后立即替换当前头像。</p>
+        <button class="btn btn-outline-primary mt-2" type="submit">上传头像</button>
     </form>
 </details>
 <details class="panel padded section-gap">

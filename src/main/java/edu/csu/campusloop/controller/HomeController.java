@@ -146,6 +146,11 @@ public class HomeController {
         return pages.itemImage(id, position).response();
     }
 
+    @GetMapping("/pages/media/avatars/{id}")
+    public ResponseEntity<Resource> avatarImage(@PathVariable int id) {
+        return pages.avatarImage(id).response();
+    }
+
     @GetMapping("/pages/login")
     public String login(@RequestParam(defaultValue = "") String next, Model model) {
         model.addAttribute("campuses", pages.campuses());

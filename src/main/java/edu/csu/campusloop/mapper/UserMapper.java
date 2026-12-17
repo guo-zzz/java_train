@@ -28,6 +28,9 @@ public interface UserMapper {
     int updateProfile(@Param("id") Integer id, @Param("phone") String phone,
                       @Param("avatarPath") String avatarPath, @Param("campus") String campus);
 
+    /** 仅更新头像相对路径，不触碰资料中的其他字段。 */
+    int updateAvatar(@Param("id") Integer id, @Param("avatarPath") String avatarPath);
+
     /** 改密写入新摘要。 */
     int updatePassword(@Param("id") Integer id, @Param("passwordHash") String passwordHash);
 
