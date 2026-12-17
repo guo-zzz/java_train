@@ -46,4 +46,11 @@
         SELECT EXISTS(SELECT 1 FROM swap_member
         WHERE group_id = #{groupId} AND user_id = #{userId} AND is_deleted = 0)
     </select>
+    <select id="members" resultMap="row">
+        SELECT <include refid="columns"/> FROM swap_member WHERE group_id=#{id} AND is_deleted=0 ORDER BY user_id
+    </select>
+    <update id="change">
+        UPDATE swap_member SET confirmed=#{m.confirmed},appointment_ok=#{m.appointmentOk},arrived_at=#{m.arrivedAt},
+        verified_at=#{m.verifiedAt},active_item_id=#{m.activeItemId} WHERE id=#{m.id}
+    </update>
 </mapper>

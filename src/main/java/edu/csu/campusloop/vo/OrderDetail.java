@@ -9,5 +9,6 @@ public record OrderDetail(Integer orderId, String orderNo, String tradeMode,
                           @JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal agreedPrice, Integer orderStatus,
                           ItemSummary item, ItemSummary offerItem,
                           @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime appointmentAt,
-                          String tradePlace, List<String> participantAliases, List<ConfirmFlag> confirmFlags) {
+                          String tradePlace, List<String> participantAliases, List<ConfirmFlag> confirmFlags,
+                          String message, String closeReason) {
 }

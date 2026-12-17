@@ -50,8 +50,8 @@
             <arg column="target_skill_id" javaType="java.lang.Integer"/>
             <arg column="peer_alias" javaType="java.lang.String"/>
             <arg column="status" javaType="java.lang.Integer"/>
-            <arg column="from_finished" javaType="boolean"/>
-            <arg column="to_finished" javaType="boolean"/>
+            <arg column="from_finished" javaType="_boolean"/>
+            <arg column="to_finished" javaType="_boolean"/>
             <arg column="offer_skill_name" javaType="java.lang.String"/>
             <arg column="target_skill_name" javaType="java.lang.String"/>
             <arg column="created_at" javaType="java.time.LocalDateTime"/>

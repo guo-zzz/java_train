@@ -35,4 +35,24 @@
             `reversal_log_id` = #{reversalLogId},
         </trim>
     </insert>
+    <select id="findForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM credit_appeal WHERE id=#{id} AND is_deleted=0 FOR UPDATE
+    </select>
+    <select id="submitted" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM credit_appeal WHERE credit_log_id=#{id})
+    </select>
+    <select id="total" resultType="long">
+        SELECT COUNT(*) FROM credit_appeal WHERE is_deleted=0
+        <if test="uid != null">AND user_id=#{uid}</if>
+        <if test="status != null">AND status=#{status}</if>
+    </select>
+    <select id="list" resultMap="row">
+        SELECT <include refid="columns"/> FROM credit_appeal WHERE is_deleted=0
+        <if test="uid != null">AND user_id=#{uid}</if>
+        <if test="status != null">AND status=#{status}</if> ORDER BY id DESC LIMIT #{offset},#{limit}
+    </select>
+    <update id="decide">
+        UPDATE credit_appeal SET status=#{a.status}, reviewer_id=#{a.reviewerId}, result=#{a.result},
+        reversal_log_id=#{a.reversalLogId} WHERE id=#{a.id} AND status=0
+    </update>
 </mapper>

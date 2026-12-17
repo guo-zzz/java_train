@@ -29,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ScheduledBusinessService {
     private final ExchangeOrderMapper orders;
     private final ActivityMapper activities;
+    private final edu.csu.campusloop.common.CacheService cache;
     private final OrderEffects orderEffects;
     private final DemandMapper demands;
     private final DemandMatchMapper matches;
@@ -47,7 +48,9 @@ public class ScheduledBusinessService {
                                     DemandMatchMapper matches, DepartureListMapper lists, DepartureItemMapper details,
                                     DonationMapper donations, ClubMapper clubs, ClubScopePolicy scopePolicy, ItemMapper items,
                                     ItemStateService itemStates,
-                                    StatDailyMapper statistics, UserMapper users, NotifyOutboxService outbox) {
+                                    StatDailyMapper statistics, UserMapper users, NotifyOutboxService outbox,
+                                    edu.csu.campusloop.common.CacheService cache) {
+        this.cache = cache;
         this.orders = orders;
         this.activities = activities;
         this.orderEffects = orderEffects;
@@ -90,6 +93,7 @@ public class ScheduledBusinessService {
         if (demands.expire(id, now) == 1) {
             matches.invalidate(id, null);
             var demand = demands.findById(id);
+            DemandServiceImpl.invalidateAfterCommit(cache, demand);
             enqueue("demand:expired:" + id, demand.userId, "demand", "demand", id,
                     "求物已到期", "该求物需求的有效期已结束。");
         }

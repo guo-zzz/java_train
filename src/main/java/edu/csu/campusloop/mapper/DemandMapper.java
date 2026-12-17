@@ -11,6 +11,9 @@ import java.util.List;
 
 @Mapper
 public interface DemandMapper {
+    long countPending();
+    List<Demand> pending(@Param("offset") long offset, @Param("limit") int limit);
+    int audit(@Param("row") Demand row);
     Demand findById(@Param("id") Integer id);
     Demand findForUpdate(@Param("id") Integer id);
     int insert(Demand row);

@@ -52,6 +52,7 @@ public class HomeController {
     private record Module(String title, String summary, String empty, boolean privatePage) {}
 
     private static final Map<String, Module> MODULES = Map.of(
+            "skill", new Module("技能大厅", "技能互助", "暂无技能", false),
             "demand", new Module("求物广场", "发布求物需求，与有闲置的同学联系。", "暂无公开求物", false),
             "chat", new Module("匿名会话", "按会话代号交流，认证状态显示在代号旁。", "暂无会话", true),
             "swap", new Module("三人换物", "连接三方的闲置与需求，完成循环交换。", "暂无换物小组", true),
@@ -112,6 +113,7 @@ public class HomeController {
             model.addAttribute("role", user.role().code());
             model.addAttribute("verifyStatus", user.verifyStatus());
             model.addAttribute("verified", Integer.valueOf(Statuses.Verify.APPROVED.code()).equals(user.verifyStatus()));
+            model.addAttribute("tradeVerified", Statuses.Verify.permitsStudentActivity(user.verifyStatus()));
         }
     }
 
@@ -154,7 +156,7 @@ public class HomeController {
     @GetMapping("/pages/login")
     public String login(@RequestParam(defaultValue = "") String next, Model model) {
         model.addAttribute("campuses", pages.campuses());
-        if (next.matches("/pages/(publish|profile|messages|dashboard|ledger|donation|admin/audit|admin/config|admin/report|admin/log|admin/account|items/[0-9]+|modules/(chat|swap|departure|activity))")) {
+        if (next.matches("/pages/(publish|trade|profile|messages|dashboard|ledger|donation|admin/audit|admin/config|admin/report|admin/log|admin/account|items/[0-9]+|modules/(skill|demand|chat|swap|departure|activity))")) {
             model.addAttribute("afterLogin", next);
         }
         return view(model, "login", "登录");
@@ -314,12 +316,36 @@ public class HomeController {
         return view(model, "ledger", "捐赠台账");
     }
 
+    @GetMapping("/pages/trade")
+    public String trade(Model model) {
+        var u = UserContext.current();
+        boolean admin = u != null && u.role() == Role.ADMIN;
+        if (allowed(model, admin ? Role.ADMIN : Role.STUDENT, "/pages/trade")) {
+            model.addAttribute("tradeUser", profiles.profile().data());
+            model.addAttribute("places", pages.tradePlaces(u.campus()));
+        }
+        return view(model, "trade", admin ? "积分申诉复核" : "我的流转");
+    }
+
     @GetMapping("/pages/modules/{key}")
     public String module(@PathVariable String key, Model model) {
         var module = MODULES.get(key);
         if (module == null) {
             model.addAttribute("emptyTitle", "页面不存在");
             return view(model, "module", "未找到");
+        }
+        if (Set.of("skill", "chat", "demand").contains(key)) {
+            if (!module.privatePage() || allowed(model, null, "/pages/modules/" + key)) {
+                model.addAttribute("campuses", pages.campuses());
+                model.addAttribute("categories", pages.categories(false));
+                model.addAttribute("courses", pages.courses());
+            }
+            model.addAttribute("activePage", key);
+            return view(model, "community", module.title());
+        }
+        if ("swap".equals(key)) {
+            model.addAttribute("activePage", "swap");
+            return trade(model);
         }
         if ("departure".equals(key)) {
             if (allowed(model, null, "/pages/modules/" + key)) {

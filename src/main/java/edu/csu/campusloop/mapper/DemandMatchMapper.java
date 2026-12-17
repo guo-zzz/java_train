@@ -11,6 +11,9 @@ import java.util.List;
 public interface DemandMatchMapper {
     DemandMatch findById(@Param("id") Integer id);
     int insert(DemandMatch row);
+    List<DemandMatch> candidates(@Param("demandId") Integer demandId, @Param("itemId") Integer itemId,
+                                 @Param("limit") Integer limit);
+    int renew(@Param("id") Integer id);
 
     int invalidate(@Param("demandId") Integer demandId, @Param("keepItemId") Integer keepItemId);
     int satisfy(@Param("demandId") Integer demandId, @Param("itemId") Integer itemId);
@@ -26,4 +29,7 @@ public interface DemandMatchMapper {
                                 @Param("supplierId") Integer supplierId,
                                 @Param("offset") long offset, @Param("limit") int limit);
     MatchView findViewById(@Param("id") Integer id);
+    int orderMatch(@Param("demand") Integer demand, @Param("item") Integer item, @Param("owner") Integer owner);
+
+    int releaseMatch(@Param("demand") Integer demand, @Param("item") Integer item);
 }

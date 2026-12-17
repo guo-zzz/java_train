@@ -111,7 +111,7 @@ public class MarketPriceServiceImpl implements MarketPriceService {
 
         // 事务内只读数据库最新事实重算，不读缓存（排除已在本事务生效），也不做 Redis 远程调用。
         MarketPriceView fresh = aggregate(specKey, item.courseId(), item.categoryId(), TimeUtil.now());
-        invalidateAfterCommit(specKey, item.courseId(), item.categoryId());
+        invalidateAfterCommit(cache, specKey, item.courseId(), item.categoryId());
         return Result.ok(fresh);
     }
 
@@ -153,18 +153,7 @@ public class MarketPriceServiceImpl implements MarketPriceService {
      * 共享同一缓存键，异常成交失效时也会被同一组受影响键覆盖。
      */
     static String cacheSpecKey(String specKey) {
-        String stripped = specKey.strip();
-        StringBuilder folded = new StringBuilder(stripped.length());
-        for (int i = 0; i < stripped.length(); i++) {
-            char ch = stripped.charAt(i);
-            if (ch >= '\uFF01' && ch <= '\uFF5E') {
-                ch = (char) (ch - 0xFEE0);
-            } else if (ch == '\u3000') {
-                ch = ' ';
-            }
-            folded.append(ch);
-        }
-        return folded.toString().toLowerCase(Locale.ROOT);
+        return edu.csu.campusloop.util.Specification.key(specKey);
     }
 
     /**
@@ -198,7 +187,7 @@ public class MarketPriceServiceImpl implements MarketPriceService {
      * 失败/回滚不删（缓存仍与 DB 一致）。删除后下一次 /api/market/price 重新查库并回填。
      * 新排除的订单在本次返回中已由 DB 聚合直接排除。
      */
-    private void invalidateAfterCommit(String specKey, Integer courseId, Integer categoryId) {
+    static void invalidateAfterCommit(CacheService cache, String specKey, Integer courseId, Integer categoryId) {
         Set<String> keys = affectedCacheKeys(specKey, courseId, categoryId);
         Runnable evict = () -> keys.forEach(cache::del);
         if (TransactionSynchronizationManager.isSynchronizationActive()) {

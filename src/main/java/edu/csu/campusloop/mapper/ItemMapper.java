@@ -18,8 +18,8 @@ public interface ItemMapper {
                              @Param("nextStatus") int nextStatus, @Param("auditRemark") String auditRemark);
     /** 仅给仍可公开展示的物品累计一次浏览；不改变业务状态。 */
     int incrementViewCount(@Param("id") Integer id);
-    /** 占用发布额度的物品：待审、在售、锁定均计入。锁定读，供发布/重提/审核串行判断上限。 */
-    java.util.List<Integer> occupyingIdsForShare(@Param("ownerId") Integer ownerId, @Param("limit") int limit);
+    /** 占用发布额度的物品：待审、在售、锁定均计入。发布者行锁内读取，供发布/重提/审核串行判断上限。 */
+    java.util.List<Integer> occupyingIds(@Param("ownerId") Integer ownerId, @Param("limit") int limit);
 
     int updateSubmission(@Param("row") Item row, @Param("oldStatus") int oldStatus);
     boolean hasActiveTrade(@Param("id") Integer id);
@@ -37,4 +37,6 @@ public interface ItemMapper {
                                      @Param("offset") long offset, @Param("limit") int limit);
 
     java.util.List<Item> findByIds(@Param("ids") java.util.List<Integer> ids);
+
+    String cycleStart(@Param("uid") Integer uid, @Param("item") Integer item, @Param("campus") String campus);
 }

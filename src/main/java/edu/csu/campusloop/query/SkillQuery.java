@@ -1,6 +1,14 @@
 package edu.csu.campusloop.query;
 
 public class SkillQuery extends PageQuery {
+    private String scope;
+    private Integer ownerId;
+
+    public String getScope() { return scope; }
+    public void setScope(String scope) { this.scope = scope; }
+    public Integer getOwnerId() { return ownerId; }
+    public void restrictTo(Integer owner) { ownerId = owner; }
+
     private Integer skillType;
     private String keyword;
     private String proficiency;

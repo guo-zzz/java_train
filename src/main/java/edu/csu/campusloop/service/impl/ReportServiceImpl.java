@@ -99,6 +99,21 @@ public class ReportServiceImpl implements ReportService {
         // 证据只登记消息 ID，不复制会话原文；重复 ID 先去掉，避免同一证据占多份。
         List<Integer> evidenceIds = input.evidenceIds() == null ? List.of() : input.evidenceIds().stream()
                 .filter(Objects::nonNull).filter(id -> id > 0).distinct().toList();
+        BizException.isTrue(evidenceIds.size() <= 20, ResultCode.PARAM_ERROR);
+        if ("chat_message".equals(targetType)) {
+            var message = chatMessages.findById(input.targetId());
+            BizException.isTrue(message != null && chatMembers.hasMember(message.sessionId, actor.userId()),
+                    ResultCode.FORBIDDEN);
+            if (evidenceIds.isEmpty()) evidenceIds = List.of(input.targetId());
+            BizException.isTrue(chatMessages.findByIds(message.sessionId, evidenceIds).size() == evidenceIds.size(),
+                    ResultCode.FORBIDDEN);
+        } else {
+            for (Integer id : evidenceIds) {
+                var evidence = chatMessages.findById(id);
+                BizException.isTrue(evidence != null && chatMembers.hasMember(evidence.sessionId, actor.userId()),
+                        ResultCode.FORBIDDEN);
+            }
+        }
         var row = new Report();
         row.reporterId = actor.userId();
         row.targetType = targetType;

@@ -78,6 +78,7 @@
           AND r.`from_user_id` = #{fromUserId}
           AND c.`biz_type` = 'review' AND c.`rule_code` = 'good_review' AND c.`delta` &gt; 0
           AND c.`is_deleted` = 0 AND r.`is_deleted` = 0
+          AND NOT EXISTS (SELECT 1 FROM credit_appeal a WHERE a.credit_log_id=c.id AND a.reversal_log_id IS NOT NULL)
         ORDER BY c.`created_at` DESC, c.`id` DESC
         LIMIT 1
     </select>

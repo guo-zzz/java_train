@@ -111,4 +111,31 @@
         UPDATE demand_match SET status = 3 WHERE demand_id = #{demandId} AND item_id = #{itemId}
           AND status IN (0, 1, 2) AND is_deleted = 0
     </update>
+    <update id="orderMatch">
+        UPDATE demand_match SET status=2 WHERE demand_id=#{demand} AND item_id=#{item}
+        AND supplier_id=#{owner} AND status IN (0,1) AND is_deleted=0
+    </update>
+    <update id="releaseMatch">
+        UPDATE demand_match m JOIN demand d ON d.id=m.demand_id
+        SET m.status=IF(d.status=1 AND d.deadline>NOW(),1,4)
+        WHERE m.demand_id=#{demand} AND m.item_id=#{item} AND m.status=2 AND m.is_deleted=0
+    </update>
+    <select id="candidates" resultMap="row">
+        SELECT d.id AS demand_id, i.id AS item_id, i.owner_id AS supplier_id, m.id
+        FROM demand d JOIN item i ON d.category_id=i.category_id AND d.campus=i.campus
+          AND d.spec_key=i.spec_key AND (d.course_id IS NULL OR d.course_id=i.course_id)
+        LEFT JOIN demand_match m ON m.demand_id=d.id AND m.item_id=i.id
+        WHERE d.is_deleted=0 AND i.is_deleted=0 AND d.status=1 AND d.deadline>NOW()
+          AND i.status=1 AND d.user_id!=i.owner_id AND (m.id IS NULL OR m.status=4)
+          AND (i.price IS NULL OR ((d.budget_min IS NULL OR i.price>=d.budget_min)
+                AND (d.budget_max IS NULL OR i.price&lt;=d.budget_max)))
+        <if test="itemId != null">AND i.id=#{itemId}</if>
+        <if test="demandId != null">AND d.id=#{demandId}</if>
+        ORDER BY d.id,i.id
+        <if test="limit != null">LIMIT #{limit}</if>
+    </select>
+    <update id="renew">
+        UPDATE demand_match SET status=0,source=1,match_reason='同校区同规格匹配',is_deleted=0
+        WHERE id=#{id} AND status=4
+    </update>
 </mapper>

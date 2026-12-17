@@ -77,6 +77,8 @@ public class SkillServiceImpl implements SkillService {
         SkillQuery filters = query == null ? new SkillQuery() : query;
         requireOptionalSkillType(filters.getSkillType());
         filters.setKeyword(optional(filters.getKeyword()));
+        BizException.isTrue(filters.getScope() == null || "mine".equals(filters.getScope()), ResultCode.PARAM_ERROR);
+        filters.restrictTo("mine".equals(filters.getScope()) ? UserContext.require().userId() : null);
         filters.setProficiency(optional(filters.getProficiency()));
         return Result.ok(PageUtils.load(skills.countPublic(filters), filters,
                 () -> skills.findPublic(filters, PageUtils.offset(filters), PageUtils.pageSize(filters))));

@@ -57,7 +57,7 @@
             <arg column="course_id" javaType="java.lang.Integer"/>
             <arg column="spec_key" javaType="java.lang.String"/>
             <arg column="deadline" javaType="java.time.LocalDateTime"/>
-            <arg column="unmet_count" javaType="long"/>
+            <arg column="unmet_count" javaType="_long"/>
         </constructor>
     </resultMap>
 
@@ -197,5 +197,16 @@
     </update>
     <update id="satisfy">
         UPDATE demand SET status = 2 WHERE id = #{id} AND is_deleted = 0 AND status = 1 AND deadline &gt; #{now}
+    </update>
+    <select id="countPending" resultType="long">
+        SELECT COUNT(*) FROM demand WHERE status=0 AND is_deleted=0
+    </select>
+    <select id="pending" resultMap="row">
+        SELECT <include refid="columns"/> FROM demand WHERE status=0 AND is_deleted=0
+        ORDER BY id LIMIT #{offset},#{limit}
+    </select>
+    <update id="audit">
+        UPDATE demand SET status=#{row.status}, audit_remark=#{row.auditRemark}
+        WHERE id=#{row.id} AND status=0 AND is_deleted=0
     </update>
 </mapper>

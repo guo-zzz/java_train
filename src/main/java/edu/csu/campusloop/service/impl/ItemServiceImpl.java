@@ -80,7 +80,7 @@ public class ItemServiceImpl implements ItemService {
     }
 
     @Override
-    @Idempotent(api = "API-004")
+    @Idempotent(api = "API-004", readCommitted = true)
     @AuditLog(operation = "item.publish", bizType = "item")
     @Transactional(rollbackFor = Exception.class)
     public Result<ItemPublishView> publish(ItemPublishDto input) {
@@ -97,11 +97,12 @@ public class ItemServiceImpl implements ItemService {
     }
 
     @Override
-    @Idempotent(api = "API-005")
+    @Idempotent(api = "API-005", readCommitted = true)
     @AuditLog(operation = "item.update", bizType = "item")
     @Transactional(rollbackFor = Exception.class)
     public Result<ItemPublishView> update(ItemUpdateDto input) {
-        ownership.requireVerifiedStudent();
+        var publisher = ownership.requireVerifiedStudent();
+        users.findPublisherForUpdate(publisher.userId());
         var previous = states.owned(input.itemId());
         states.requireEditable(previous);
         states.requireResubmitQuota(previous);

@@ -121,6 +121,9 @@
         finally { button.disabled = false; }
     }
 
+    window.initCommunity?.({api, context, node, toast, showError, withButton});
+    window.initTrade?.({api, context, node, toast, showError, withButton, ApiError});
+
     function parameters(form) {
         return new URLSearchParams(Array.from(new FormData(form)).filter(([, value]) => value !== ""));
     }
@@ -707,10 +710,8 @@
                 status.textContent = page.list.length === 0 ? "当前没有待审求物。" : "";
             } catch (error) {
                 table.hidden = true;
-                total.textContent = "未接入";
-                status.textContent = error.code === 3002
-                    ? "求物审核服务尚未接入（待成员3联调）：" + error.message
-                    : "加载待审求物失败：" + error.message;
+                total.textContent = "加载失败";
+                status.textContent = "加载待审求物失败：" + error.message;
             } finally {
                 demandAudit.removeAttribute("aria-busy");
             }
@@ -757,24 +758,6 @@
         loadDemand();
     }
 
-    const appealRoot = document.querySelector("[data-appeal-root]");
-    if (appealRoot) {
-        const form = appealRoot.querySelector("[data-appeal-form]");
-        form.addEventListener("submit", event => {
-            event.preventDefault();
-            if (!valid(form)) return;
-            const appealId = Number(form.elements.appealId.value);
-            const pass = form.elements.pass.value === "true";
-            const result = form.elements.result.value.trim();
-            const body = { appealId, pass, result: result || null };
-            withButton(form.querySelector('button[type="submit"]'), async () => {
-                await api("/api/admin/credit/appeal/audit", { method: "POST", body, operation: "appeal-audit" });
-                toast("申诉复核已提交。", "success");
-                form.reset();
-            });
-        });
-    }
-
     const marketRoot = document.querySelector("[data-market-root]");
     if (marketRoot) {
         const form = marketRoot.querySelector("[data-market-form]");
@@ -786,8 +769,7 @@
             withButton(form.querySelector('button[type="submit"]'), async () => {
                 const saved = await api("/api/admin/market/exclude", { method: "POST",
                     body: { orderId, reason }, operation: "market-exclude" });
-                toast(saved && saved.excluded ? "成交单 #" + saved.orderId + " 已排除出参考统计。"
-                    : "成交单 #" + orderId + " 已更新参考统计状态。", "success");
+                toast("已排除成交单 #" + orderId + "，重算后样本 " + saved.sampleSize + " 笔。", "success");
                 form.reset();
             });
         });

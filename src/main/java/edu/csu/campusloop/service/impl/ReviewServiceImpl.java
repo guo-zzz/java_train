@@ -49,6 +49,8 @@ public class ReviewServiceImpl implements ReviewService {
     private static final int MAX_TAGS = 10;
     private static final int MAX_TAG_LENGTH = 32;
 
+    private final TradeSupport support;
+    private final edu.csu.campusloop.common.OwnershipGuard guard;
     private final ReviewMapper reviews;
     private final ExchangeOrderMapper orders;
     private final SwapGroupMapper swaps;
@@ -60,7 +62,10 @@ public class ReviewServiceImpl implements ReviewService {
 
     public ReviewServiceImpl(ReviewMapper reviews, ExchangeOrderMapper orders, SwapGroupMapper swaps,
                              SwapMemberMapper swapMembers, UserMapper users, SysDictMapper dictionary,
-                             CreditService credit, JsonUtil json) {
+                             CreditService credit, JsonUtil json,
+                             TradeSupport support, edu.csu.campusloop.common.OwnershipGuard guard) {
+        this.support = support;
+        this.guard = guard;
         this.reviews = reviews;
         this.orders = orders;
         this.swaps = swaps;
@@ -72,10 +77,11 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     @Override
-    @Idempotent(api = "API-025")
+    @Idempotent(api = "API-025", readCommitted = true)
+    @edu.csu.campusloop.common.AuditLog(operation = "review.submit", bizType = "review")
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public Result<ReviewPublicView> submit(ReviewSubmitDto input) {
-        var actor = UserContext.require();
+        var actor = guard.requireVerifiedStudent();
         BizException.isTrue(input != null && input.rating() != null && input.rating() >= 1 && input.rating() <= 5,
                 ResultCode.PARAM_ERROR);
         boolean hasOrder = input.orderId() != null;
@@ -141,12 +147,12 @@ public class ReviewServiceImpl implements ReviewService {
         if (goodReview) {
             // 已持有参与双方 user 行锁；READ COMMITTED 保证等锁后读到前一笔已提交的加分流水与评价。
             CreditLog previous = reviews.findLatestGoodReviewCredit(actor.userId(), toUserId);
-            boolean cooling = previous != null && previous.createdAt != null
-                    && now.isBefore(previous.createdAt.plusHours(GOOD_REVIEW_COOLDOWN_HOURS));
-            if (!cooling) {
+            if (eligible(previous == null ? null : previous.createdAt, TimeUtil.now())) {
                 awardGoodReview(row, toUserId);
             }
         }
+        support.notice("review", row.id, toUserId, "received", "收到履约评价");
+        edu.csu.campusloop.common.AuditContext.change(row.id, null, row.rating, null);
         return Result.ok(publicView(row, actor.userId(), content, tags));
     }
 
@@ -154,7 +160,7 @@ public class ReviewServiceImpl implements ReviewService {
     @Transactional(readOnly = true)
     public Result<Page<ReviewPublicView>> list(ReviewQuery query) {
         Integer target = query.getTargetUserId();
-        BizException.isTrue(target == null || target > 0, ResultCode.PARAM_ERROR);
+        BizException.isTrue(target != null && target > 0, ResultCode.PARAM_ERROR);
         long total = reviews.countPublic(target);
         List<ReviewPublicView> rows = new ArrayList<>();
         for (var row : PageUtils.load(total, query,
@@ -238,5 +244,9 @@ public class ReviewServiceImpl implements ReviewService {
         } catch (RuntimeException invalidStoredJson) {
             return List.of();
         }
+    }
+
+    static boolean eligible(LocalDateTime previous, LocalDateTime now) {
+        return previous == null || !now.isBefore(previous.plusHours(GOOD_REVIEW_COOLDOWN_HOURS));
     }
 }

@@ -24,7 +24,7 @@
             <idArg column="session_id" javaType="java.lang.Integer"/>
             <arg column="my_alias" javaType="java.lang.String"/>
             <arg column="peer_alias" javaType="java.lang.String"/>
-            <arg column="verified" javaType="boolean"/>
+            <arg column="verified" javaType="_boolean"/>
             <arg column="context_title" javaType="java.lang.String"/>
             <arg column="last_message_at" javaType="java.time.LocalDateTime"/>
             <arg column="unread_count" javaType="java.lang.Integer"/>
@@ -35,7 +35,7 @@
             <idArg column="session_id" javaType="java.lang.Integer"/>
             <arg column="my_alias" javaType="java.lang.String"/>
             <arg column="peer_alias" javaType="java.lang.String"/>
-            <arg column="verified" javaType="boolean"/>
+            <arg column="verified" javaType="_boolean"/>
             <arg column="context_title" javaType="java.lang.String"/>
             <arg column="last_message_at" javaType="java.time.LocalDateTime"/>
             <arg column="unread_count" javaType="java.lang.Integer"/>

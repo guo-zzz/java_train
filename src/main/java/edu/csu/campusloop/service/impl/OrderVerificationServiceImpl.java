@@ -56,7 +56,7 @@ public class OrderVerificationServiceImpl implements OrderVerificationService {
         BizException.isTrue(!TIMEOUT_CLOSE_REASON.equals(order.closeReason), ResultCode.APPOINTMENT_EXPIRED);
         BizException.isTrue(order.orderStatus == WAITING_HANDOVER, ResultCode.INVALID_STATE);
 
-        var now = TimeUtil.now();
+        var now = TimeUtil.now().withNano(0);
         BizException.isTrue(order.verifyExpiresAt != null && order.verifyExpiresAt.isAfter(now) &&
                 tokens.matchesHandover("order", order.id, order.verifyTokenHash, order.verifyExpiresAt, input.verifyCode()), ResultCode.INVALID_VERIFY_TOKEN);
         boolean fromParty = user.userId().equals(order.fromUserId);

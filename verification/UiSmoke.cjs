@@ -100,7 +100,7 @@ async function run() {
         await result(publicPage.request, "/api/admin/stats/export", 1002);
         await result(publicPage.request, "/api/login", 1003, { data: { username: "ui_student", password } });
         await checkResponse(publicPage, "/pages/profile", '[data-access-code="1002"] a');
-        await checkResponse(publicPage, "/pages/modules/demand", "[data-empty-state]");
+        await checkResponse(publicPage, "/pages/modules/demand", "#community-list p");
         await checkResponse(publicPage, "/pages/modules/activity", "[data-activity-root]");
 
         const ssr = await browser.newPage({ javaScriptEnabled: false });
@@ -139,7 +139,21 @@ async function run() {
         await result(student.request, "/api/notify/readAll", 1003, {
             headers: { "X-CSRF-Token": tokens.guestToken, "Idempotency-Key": "smoke-stale-token" }, data: {}
         });
-        await checkResponse(student, "/pages/modules/chat", ".chat-layout");
+        await checkResponse(student, "/pages/modules/skill", "#community-list p");
+        await student.getByRole("button", {name:"发布技能"}).click();
+        await student.locator("#community-dialog [name=name]").fill("钢琴陪练");
+        await student.getByRole("button", {name:"保存技能"}).click();
+        await student.locator("#community-list").getByText("钢琴陪练").first().waitFor();
+        await student.screenshot({ path: join(output, browserName + "-skill.png"), fullPage: true });
+        await checkResponse(student, "/pages/modules/demand", "#community-list p");
+        await student.getByRole("button", {name:"发布求物"}).click();
+        const demand = student.locator("#community-dialog");
+        await demand.locator("[name=title]").fill("求购高等数学");
+        await demand.locator("[name=specKey]").fill("第七版");
+        await demand.locator("[name=deadline]").fill(new Date(Date.now()+86400000*5).toISOString().slice(0,16));
+        await demand.getByRole("button", {name:"提交审核"}).click();
+        await student.locator("#community-list").getByText("求购高等数学").first().waitFor();
+        await checkResponse(student, "/pages/modules/chat", "#community-list p");
         assert.doesNotMatch(await student.locator("body").innerText(), /QA-private|ui_student|QA601/);
         await checkResponse(student, "/pages/messages", "td .notification-content");
         assert.equal(await student.locator("td .notification-content img").count(), 0);
@@ -176,7 +190,7 @@ async function run() {
         const beforePage = await student.locator("[data-profile-rows]").textContent();
         await student.locator('a[data-page="2"]').click();
         await student.waitForFunction(previous => document.querySelector("[data-profile-rows]").textContent !== previous, beforePage);
-        assert.match(student.url(), /pageSize=1$/);
+        assert.equal(new URL(student.url()).searchParams.get("pageSize"), "1");
 
         const club = await browser.newPage({ viewport: { width: 1024, height: 768 } });
         monitor(club);

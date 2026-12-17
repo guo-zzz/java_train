@@ -37,8 +37,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 class FoundationSmoke {
-    private static ObjectMapper json;
-    private static JdbcTemplate db;
+    static ObjectMapper json;
+    static JdbcTemplate db;
 
     public static void main(String[] args) throws Exception {
         String url = System.getenv("CAMPUS_QA_JDBC_URL");
@@ -500,13 +500,17 @@ class FoundationSmoke {
             var outcomes = pool.invokeAll(List.<java.util.concurrent.Callable<Integer>>of(
                     () -> { start.await(); return review(states, admin, first, true, null); },
                     () -> { start.await(); return review(states, admin, second, true, null); }));
-            require(outcomes.stream().map(future -> future.resultNow()).sorted().toList().equals(List.of(0, 2003)),
-                    "concurrent approvals share the publisher limit");
+            for (var outcome : outcomes) require(outcome.get() == 2003, "nine live plus two pending exceeds quota");
         }
+        require(scalar("SELECT COUNT(*) FROM item WHERE status=0 AND owner_id=" + owner) == 2
+                && scalar("SELECT COUNT(*) FROM credit_log WHERE user_id=" + owner) == 0,
+                "over-quota items stay pending without points");
+        require(review(states, admin, second, false, "QA") == 0, "rejection frees quota");
+        require(review(states, admin, first, true, null) == 0, "nine live plus one pending is allowed");
         require(scalar("SELECT COUNT(*) FROM item WHERE status=1 AND owner_id=" + owner) == 10
                 && scalar("SELECT COUNT(*) FROM credit_log WHERE user_id=" + owner) == 1,
                 "one approval publishes the tenth item and awards credit once");
-        System.out.println("PASS: item approval and rejection, first +2, off-shelf, and concurrent live limit.");
+        System.out.println("PASS: item approval and rejection, first +2, off-shelf, and concurrent occupancy limit.");
     }
 
     static int review(ItemStateService states, int admin, int item, boolean pass, String reason) throws Exception {
@@ -599,7 +603,12 @@ class FoundationSmoke {
         int[] pixels = image.getRGB(0, 0, width, height, null, 0, width);
         var luminance = new com.google.zxing.RGBLuminanceSource(width, height, pixels);
         var bitmap = new com.google.zxing.BinaryBitmap(new com.google.zxing.common.HybridBinarizer(luminance));
-        return new com.google.zxing.MultiFormatReader().decode(bitmap).getText();
+        try {
+            return new com.google.zxing.MultiFormatReader().decode(bitmap).getText();
+        } catch (com.google.zxing.NotFoundException e) {
+            return new com.google.zxing.qrcode.QRCodeReader().decode(bitmap,
+                    java.util.Map.of(com.google.zxing.DecodeHintType.PURE_BARCODE, true)).getText();
+        }
     }
 
     static void workbook(Reply reply, String mime, String sheet, boolean hasRecords) throws Exception {

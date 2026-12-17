@@ -59,7 +59,7 @@
     <div class="results-bar">
         <h2>求物审核 <small data-demand-total aria-live="polite">加载中</small></h2>
     </div>
-    <p class="form-hint">待审求物来自成员 3 的求物服务（API-093），审核按 API-094 逐条提交，驳回必须填写原因；通过后求物才会公开。</p>
+    <p class="form-hint">求物通过审核后才会公开。驳回时请填写原因。</p>
     <p class="form-hint" data-demand-status role="status"></p>
     <div class="table-responsive" data-demand-table hidden>
         <table class="table app-table align-middle">
@@ -80,27 +80,4 @@
         </div>
     </form>
 </section>
-<section class="panel padded section-gap" data-appeal-root>
-    <div class="results-bar">
-        <h2>积分申诉复核</h2>
-    </div>
-    <p class="form-hint">申诉列表与冲正流水由成员 2 的申诉服务（API-077）提供，本区域先按 API-078 契约接通复核表单；复核成立时由成员 2 的服务新增反向流水，原流水不改写。</p>
-    <form class="mt-2" data-appeal-form novalidate>
-        <div class="dict-form-grid">
-            <div>
-                <label class="form-label" for="appeal-id">申诉编号</label>
-                <input class="form-control" id="appeal-id" name="appealId" type="number" min="1" step="1" required>
-            </div>
-            <div>
-                <label class="form-label" for="appeal-pass">复核结论</label>
-                <select class="form-select" id="appeal-pass" name="pass" required>
-                    <option value="true">成立（生成冲正）</option>
-                    <option value="false">驳回</option>
-                </select>
-            </div>
-        </div>
-        <label class="form-label mt-2" for="appeal-result">复核说明（选填）</label>
-        <textarea class="form-control" id="appeal-result" name="result" rows="2" maxlength="500"></textarea>
-        <button class="btn btn-primary btn-sm mt-3" type="submit">提交复核</button>
-    </form>
-</section>
+<a class="btn btn-outline-primary mt-3" href="${ctx}/pages/trade">查看并复核积分申诉</a>

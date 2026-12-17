@@ -1,35 +1,62 @@
 package edu.csu.campusloop.service.impl;
 
-import edu.csu.campusloop.common.BizException;
-import edu.csu.campusloop.common.Page;
-import edu.csu.campusloop.common.Result;
-import edu.csu.campusloop.common.ResultCode;
+import edu.csu.campusloop.common.*;
 import edu.csu.campusloop.dto.DemandAuditDto;
+import edu.csu.campusloop.entity.Demand;
+import edu.csu.campusloop.mapper.DemandMapper;
 import edu.csu.campusloop.query.PageQuery;
 import edu.csu.campusloop.service.AdminDemandService;
+import edu.csu.campusloop.util.TimeUtil;
 import edu.csu.campusloop.vo.DemandAuditView;
-import edu.csu.campusloop.vo.DemandView;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-/**
- * API-093 / API-094 接口骨架：驳回原因校验已就位，待成员 3 的求物服务提供分页查询与状态推进后替换。
- * 接入时应在此完成：按 page/pageSize 分页返回待审求物（仅显示代号）；审核仅在待审状态推进，
- * 通过置为有效、驳回置为驳回并保存说明（驳回原因必填）；审核与审计同事务。
- */
 @Service
 public class AdminDemandServiceImpl implements AdminDemandService {
-    @Override
-    public Result<Page<DemandAuditView>> pending(PageQuery query) {
-        throw new BizException(ResultCode.DEPENDENCY_DOWN, "求物审核列表服务待成员3接入，暂不可用");
+    private final DemandMapper demands;
+    private final OwnershipGuard guard;
+    private final TradeSupport support;
+    private final DemandMatching matching;
+
+    public AdminDemandServiceImpl(DemandMapper demands, OwnershipGuard guard, TradeSupport support,
+                                  DemandMatching matching) {
+        this.demands = demands;
+        this.guard = guard;
+        this.support = support;
+        this.matching = matching;
     }
 
     @Override
-    public Result<DemandView> audit(DemandAuditDto input) {
-        BizException.isTrue(input != null, ResultCode.PARAM_ERROR);
-        boolean pass = Boolean.TRUE.equals(input.pass());
-        String remark = input.remark() == null ? null : input.remark().strip();
-        // 只有驳回要求填写说明，通过时允许 remark 为空；与物品审核的驳回原因校验保持一致。
-        BizException.isTrue(pass || (remark != null && !remark.isEmpty()), ResultCode.PARAM_ERROR);
-        throw new BizException(ResultCode.DEPENDENCY_DOWN, "求物审核服务待成员3接入，暂不可用");
+    @Transactional(readOnly = true)
+    public Result<Page<DemandAuditView>> pending(PageQuery query) {
+        guard.requireAdmin();
+        return Result.ok(PageUtils.load(demands.countPending(), query, () -> demands.pending(
+                PageUtils.offset(query), PageUtils.pageSize(query)).stream().map(this::view).toList()));
+    }
+
+    @Override
+    @Idempotent(api = "API-094", readCommitted = true)
+    @AuditLog(operation = "demand.audit", bizType = "demand")
+    @Transactional(rollbackFor = Exception.class)
+    public Result<DemandAuditView> audit(DemandAuditDto q) {
+        guard.requireAdmin();
+        BizException.isTrue(q.pass() || q.remark() != null && !q.remark().isBlank(), ResultCode.PARAM_ERROR);
+        var row = demands.findForUpdate(q.demandId());
+        BizException.isTrue(row != null, ResultCode.NOT_FOUND);
+        BizException.isTrue(row.status == Statuses.Demand.PENDING.code(), ResultCode.INVALID_STATE);
+        BizException.isTrue(!q.pass() || TimeUtil.inFuture(row.deadline), ResultCode.DEMAND_EXPIRED);
+        row.status = (q.pass() ? Statuses.Demand.OPEN : Statuses.Demand.REJECTED).code();
+        row.auditRemark = q.remark() == null ? null : q.remark().strip();
+        BizException.isTrue(demands.audit(row) == 1, ResultCode.INVALID_STATE);
+        if (q.pass()) matching.onDemand(row.id);
+        support.notice("demand", row.id, row.userId, "audit-" + row.status + "-" + TradeSupport.number(),
+                q.pass() ? "求物已公开" : "求物审核未通过");
+        AuditContext.change(row.id, Statuses.Demand.PENDING.code(), row.status, null);
+        return Result.ok(view(row));
+    }
+
+    private DemandAuditView view(Demand d) {
+        return new DemandAuditView(d.id, d.demandType, d.courseId, d.title, d.specKey, d.campus,
+                d.deadline, d.status, support.alias(d.userId), d.budgetMin, d.budgetMax, d.accessoryHint, d.description);
     }
 }

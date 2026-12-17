@@ -90,3 +90,18 @@
         <jsp:include page="../fragments/pager.jsp"/>
     </section>
 </div>
+
+<section class="panel padded section-gap">
+    <h2>还没找到合适的物品？</h2>
+    <a class="btn btn-outline-success" href="${ctx}/pages/modules/demand">浏览求物或发布需求</a>
+    <c:if test="${home}">
+        <div class="mt-3 d-flex gap-2">
+            <button class="btn btn-light" data-discover="hot">校区热门</button>
+            <c:if test="${role eq 'student'}"><button class="btn btn-light" data-discover="recommend">为我推荐</button></c:if>
+            <select class="form-select w-auto" aria-label="热门校区" id="hot-campus">
+                <c:forEach var="entry" items="${campuses}"><option value="<c:out value="${entry.value}"/>"><c:out value="${entry.label}"/></option></c:forEach>
+            </select>
+        </div>
+        <div id="discover-results" class="list-group mt-2" aria-live="polite"></div>
+    </c:if>
+</section>

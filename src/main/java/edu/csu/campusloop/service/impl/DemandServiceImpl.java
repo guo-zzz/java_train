@@ -148,7 +148,7 @@ public class DemandServiceImpl implements DemandService {
         var keys = new LinkedHashSet<String>();
         addHotCacheKeys(keys, current.campus, current.categoryId);
         addHotCacheKeys(keys, row.campus, row.categoryId);
-        evictHotAfterCommit(keys);
+        evictHotAfterCommit(cache, keys);
         return Result.ok(summary(current.id));
     }
 
@@ -182,7 +182,7 @@ public class DemandServiceImpl implements DemandService {
         AuditContext.change(current.id, current.status, WITHDRAWN, null, reason);
         var keys = new LinkedHashSet<String>();
         addHotCacheKeys(keys, current.campus, current.categoryId);
-        evictHotAfterCommit(keys);
+        evictHotAfterCommit(cache, keys);
         return Result.ok(summary(current.id));
     }
 
@@ -271,6 +271,7 @@ public class DemandServiceImpl implements DemandService {
 
         DemandMatch existing = demandMatches.findByDemandAndItem(demand.id, item.id);
         if (existing != null) {
+            demands.markFirstResponse(demand.id, now);
             AuditContext.change(existing.id, existing.status, existing.status, null);
             return Result.ok(matchView(existing.id));
         }
@@ -369,7 +370,7 @@ public class DemandServiceImpl implements DemandService {
             return false;
         }
         if (demand.specKey == null || item.specKey == null
-                || !demand.specKey.strip().equalsIgnoreCase(item.specKey.strip())) {
+                || !edu.csu.campusloop.util.Specification.key(demand.specKey).equals(edu.csu.campusloop.util.Specification.key(item.specKey))) {
             return false;
         }
         if (!Objects.equals(item.campus, demand.campus)) {
@@ -427,7 +428,13 @@ public class DemandServiceImpl implements DemandService {
         }
     }
 
-    private void evictHotAfterCommit(Collection<String> keys) {
+    static void invalidateAfterCommit(CacheService cache, Demand row) {
+        var keys = new java.util.ArrayList<String>();
+        addHotCacheKeys(keys, row.campus, row.categoryId);
+        evictHotAfterCommit(cache, keys);
+    }
+
+    private static void evictHotAfterCommit(CacheService cache, Collection<String> keys) {
         List<String> snapshot = List.copyOf(keys);
         if (snapshot.isEmpty()) {
             return;

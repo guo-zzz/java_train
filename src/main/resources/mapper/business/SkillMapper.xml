@@ -58,7 +58,11 @@
     </resultMap>
 
     <sql id="publicFilters">
-        WHERE s.`status` = 1 AND s.`is_deleted` = 0
+        WHERE s.`is_deleted` = 0
+        <choose>
+            <when test="query.ownerId != null">AND s.user_id = #{query.ownerId}</when>
+            <otherwise>AND s.status = 1</otherwise>
+        </choose>
         <if test="query.skillType != null">AND s.`skill_type` = #{query.skillType}</if>
         <if test="query.proficiency != null and query.proficiency != ''">
             AND s.`proficiency` = #{query.proficiency}

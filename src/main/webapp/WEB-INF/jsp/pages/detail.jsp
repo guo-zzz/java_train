@@ -38,6 +38,13 @@
                 <c:if test="${not empty item.description}"><h3>物品说明</h3><p class="preserve-lines"><c:out value="${item.description}"/></p></c:if>
             </section>
         </div>
+                <c:if test="${role eq 'student' and tradeVerified and not item.mine and item.status eq 1}">
+                    <button class="btn btn-outline-success mt-3" data-contact="${item.itemId}">匿名咨询物主</button>
+                    <section class="panel padded section-gap" data-start-order="${item.itemId}" data-mode="${item.tradeMode}">
+                        <h2>发起流转</h2>
+                        <p>确认后将占用参与物品。寄售由双方确认实际金额，线下面交结算。</p>
+                    </section>
+                </c:if>
         <c:choose>
             <c:when test="${signedIn and role eq 'student' and verified and not item.mine}">
                 <section class="panel padded section-gap" data-report-entry>

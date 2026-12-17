@@ -60,7 +60,7 @@ class ItemQuotaRuleTest {
 
     @Test
     void publishBlockedWhenTenAlreadyOccupied() {
-        when(items.occupyingIdsForShare(2, 11)).thenReturn(rows(10));
+        when(items.occupyingIds(2, 11)).thenReturn(rows(10));
 
         BizException error = assertThrows(BizException.class, () -> states.requirePublishQuota(2));
 
@@ -70,14 +70,14 @@ class ItemQuotaRuleTest {
 
     @Test
     void publishAllowedWhenNineOccupied() {
-        when(items.occupyingIdsForShare(2, 11)).thenReturn(rows(9));
+        when(items.occupyingIds(2, 11)).thenReturn(rows(9));
 
         assertDoesNotThrow(() -> states.requirePublishQuota(2));
     }
 
     @Test
     void resubmittingOffShelfItemConsumesOneMoreQuota() {
-        when(items.occupyingIdsForShare(2, 11)).thenReturn(rows(10));
+        when(items.occupyingIds(2, 11)).thenReturn(rows(10));
 
         BizException error = assertThrows(BizException.class, () -> states.requireResubmitQuota(owned(4)));
 
@@ -86,21 +86,21 @@ class ItemQuotaRuleTest {
 
     @Test
     void resubmittingOffShelfItemAllowedWhenNineOccupied() {
-        when(items.occupyingIdsForShare(2, 11)).thenReturn(rows(9));
+        when(items.occupyingIds(2, 11)).thenReturn(rows(9));
 
         assertDoesNotThrow(() -> states.requireResubmitQuota(owned(4)));
     }
 
     @Test
     void resubmittingRejectedItemAllowedWhenNineOccupied() {
-        when(items.occupyingIdsForShare(2, 11)).thenReturn(rows(9));
+        when(items.occupyingIds(2, 11)).thenReturn(rows(9));
 
         assertDoesNotThrow(() -> states.requireResubmitQuota(owned(5)));
     }
 
     @Test
     void editingPendingItemDoesNotDoubleCount() {
-        when(items.occupyingIdsForShare(2, 11)).thenReturn(rows(10));
+        when(items.occupyingIds(2, 11)).thenReturn(rows(10));
 
         assertDoesNotThrow(() -> states.requireResubmitQuota(owned(0)));
     }

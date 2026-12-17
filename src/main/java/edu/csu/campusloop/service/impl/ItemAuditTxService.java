@@ -20,17 +20,19 @@ public class ItemAuditTxService {
     private static final int LIVE = Statuses.Item.LIVE.code();
     private static final int REJECTED = Statuses.Item.REJECTED.code();
 
+    private final DemandMatching matching;
     private final ItemStateService states;
     private final ItemMapper items;
     private final NotifyOutboxService outbox;
 
-    public ItemAuditTxService(ItemStateService states, ItemMapper items, NotifyOutboxService outbox) {
+    public ItemAuditTxService(ItemStateService states, ItemMapper items, NotifyOutboxService outbox, DemandMatching matching) {
+        this.matching = matching;
         this.states = states;
         this.items = items;
         this.outbox = outbox;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED, rollbackFor = Exception.class)
     public BatchFailure auditOne(Integer itemId, boolean pass, String remark) {
         Item snapshot = items.findById(itemId);
         if (snapshot == null) {
@@ -38,6 +40,7 @@ public class ItemAuditTxService {
         }
         // 业务失败由 review 抛 BizException：异常穿出本方法即回滚这一条，外层逐条捕获，不影响其余。
         states.review(itemId, pass, remark);
+        if (pass) matching.onItem(itemId);
         int next = pass ? LIVE : REJECTED;
         notifyOwner(snapshot, next, remark);
         return new BatchFailure(itemId, ResultCode.SUCCESS.code(), pass ? "审核通过" : "已驳回");

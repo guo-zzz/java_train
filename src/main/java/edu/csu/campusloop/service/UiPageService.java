@@ -47,6 +47,13 @@ public class UiPageService {
         return courses.findEnabled().stream().map(row -> new Option(row.id.toString(), row.name)).toList();
     }
 
+    public List<Option> tradePlaces(String campus) {
+        return dictionary.listEnabled("place").stream()
+                .filter(row -> campus != null && row.valueJson != null && campus.equals(
+                        tools.jackson.databind.json.JsonMapper.shared().readTree(row.valueJson).path("campus").asString()))
+                .map(row -> new Option(row.dictCode, row.label)).toList();
+    }
+
     public List<Option> campuses() {
         return options("campus");
     }

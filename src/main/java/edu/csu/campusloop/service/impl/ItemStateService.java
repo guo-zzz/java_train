@@ -74,7 +74,7 @@ public class ItemStateService {
 
     /**
      * 新发布一件物品：先锁发布者 user 行串行化同人的并发发布，再统计待审+在售+锁定的占用数。
-     * 锁定读（FOR SHARE）保证并发事务能看到已提交的新增行。
+     * 在 READ COMMITTED 下锁后读取最新占用，不再锁住全部物品。
      */
     public void requirePublishQuota(Integer ownerId) {
         users.findPublisherForUpdate(ownerId);
@@ -106,16 +106,20 @@ public class ItemStateService {
     }
 
     @AuditLog(operation = "item.audit", bizType = "item")
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED, rollbackFor = Exception.class)
     public Result<ItemStatusView> review(Integer itemId, boolean pass, String remark) {
         ownership.requireAdmin();
         String reason = optional(remark);
         BizException.isTrue((pass || reason != null) && (remark == null || remark.length() <= 255), ResultCode.PARAM_ERROR);
+        // 与发布、重提统一先锁发布者。若先各自锁一件待审品，再扫描该用户全部物品，会形成循环等待。
+        var candidate = items.findById(itemId);
+        BizException.isTrue(candidate != null, ResultCode.NOT_FOUND);
+        var publisher = pass ? users.findPublisherForUpdate(candidate.ownerId) : null;
         var row = lockedRow(itemId);
+        BizException.isTrue(candidate.ownerId.equals(row.ownerId), ResultCode.INVALID_STATE);
         BizException.isTrue(row.status == PENDING.code() && unreserved(row), ResultCode.INVALID_STATE);
         Statuses.Item next = pass ? LIVE : REJECTED;
         if (pass) {
-            var publisher = users.findPublisherForUpdate(row.ownerId);
             BizException.isTrue(publisher != null && publisher.status == Statuses.User.ENABLED.code()
                     && Role.STUDENT.code().equals(publisher.role)
                     && Statuses.Verify.permitsStudentActivity(publisher.verifyStatus), ResultCode.FORBIDDEN);
@@ -137,18 +141,13 @@ public class ItemStateService {
     public void resolve(Collection<Integer> itemIds, LockSource source, Integer referenceId, Statuses.Item next) {
         BizException.isTrue(next == LIVE || next == OFF_SHELF || next == COMPLETE, ResultCode.INVALID_STATE);
         var rows = new ArrayList<Item>();
-        var owners = new TreeSet<Integer>();
         for (Integer id : new TreeSet<>(itemIds)) {
             var row = items.findForUpdate(id);
             BizException.isTrue(row != null && row.status == LOCKED.code() && source.code().equals(row.lockType)
                     && referenceId.equals(row.lockRefId), ResultCode.INVALID_STATE);
             rows.add(row);
-            owners.add(row.ownerId);
         }
-        if (next == LIVE) {
-            // 额度按“待审+在售+锁定”总数计算，锁定件解回在售占用总数不变，不增加额度。
-            owners.forEach(users::findPublisherForUpdate);
-        }
+        // 锁定与在售占用相同额度，释放不需要反向获取发布者锁。
         for (var row : rows) {
             BizException.isTrue(items.resolveReservation(row.id, source.code(), referenceId, next.code()) == 1,
                     ResultCode.INVALID_STATE);
@@ -167,7 +166,7 @@ public class ItemStateService {
 
     private int occupyingCount(Integer ownerId) {
         // 多取一条用于判断“是否已达到或超过上限”，只作哨兵，不参与业务展示。
-        return items.occupyingIdsForShare(ownerId, OCCUPY_LIMIT + 1).size();
+        return items.occupyingIds(ownerId, OCCUPY_LIMIT + 1).size();
     }
 
     private static boolean occupying(int status) {
