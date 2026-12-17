@@ -1,6 +1,6 @@
 # 校园闲置互助流转平台构建清单
 
-设计基线为 Java 25、Spring Boot 4.1.1、MySQL 8.4、Redis 7.4。单 Maven 模块，交付版本 `1.1.0`，产物为 `target/campus-loop.war`，主验收使用内嵌 Tomcat。版本依据为详细设计第二章和第十一章。成员4补丁不新增第三方依赖；`pom.xml` 的版本由基线 `0.1.0-SNAPSHOT` 发布为 `1.1.0`。
+设计基线为 Java 25、Spring Boot 4.1.1、MySQL 8.4、Redis 7.4。单 Maven 模块，交付版本 `1.1.1`，产物为 `target/campus-loop.war`，主验收使用内嵌 Tomcat。版本依据为详细设计第二章和第十一章。成员4补丁不新增第三方依赖；`pom.xml` 的版本由基线 `0.1.0-SNAPSHOT` 发布为 `1.1.0`。
 
 ## 直接依赖
 
@@ -101,3 +101,7 @@ try {
     Pop-Location
 }
 ```
+
+## V1.1.1 浏览器解码依赖
+
+固定 npm [jsqr@1.4.0](https://www.npmjs.com/package/jsqr/v/1.4.0)。取 dist/jsQR.js 与 Apache-2.0 LICENSE，随 static/vendor/jsqr 离线分发。原始脚本 SHA-256 为 bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859（LF）。仅流转页加载，不向第三方上传图像。Maven 依赖沿用 1.1.0。
