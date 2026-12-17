@@ -1,0 +1,12 @@
+# 5.2 QA 种子幂等查重与 schema_version 核对（成员5 留证）
+# 采集时间: 2026-12-16 23:1x CST
+# QA 库: campus_loop_qa_20261216（独立隔离库，非业务库 campus_loop）
+# 方法: 对 sys_dict/category/course/club/item_template 按业务键分组 HAVING COUNT(*)>1（预期 0 行重复）；
+#       查 schema_version 三行；information_schema 计数表数（预期 35）。
+# 说明: schema.sql/data.sql 已连跑两遍 exit=0（见 5.2-QA库重建与幂等导入-20261216.log）；本文件补显式分组查重。
+version	script_name
+V001	schema.sql
+V002	data.sql
+V003	schema.sql
+tables_count
+35

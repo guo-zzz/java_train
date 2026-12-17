@@ -1,0 +1,87 @@
+[reset] DROP/CREATE campus_loop_qa_20261217 and re-import schema/data ...
+[reset] schema/data imported; tables=35
+===== FoundationSmoke on m4 e7d8248 / campus_loop_qa_20261217 / 2026-12-17 11:19:35 =====
+[diag] host=<LINUX-VM> os=Ubuntu 22.04.5 LTS kernel=6.6.95.bck.4-rc6-amd64
+[diag] java=openjdk version "25.0.5.1" 2026-11-17 LTS
+[diag] JDBC URL = jdbc:mysql://127.0.0.1:3306/campus_loop_qa_20261217?characterEncoding=UTF-8&connectionCollation=utf8mb4_0900_ai_ci&connectionTimeZone=Asia/Shanghai
+[diag] DB_USER = qa ; PASSWORD length = 12
+[diag] storage = /home/user/qa/storage/campus_loop_qa_20261217
+[diag] pdfFont = /home/user/qa/fonts/NotoSansSC-VF.ttf (exists=yes)
+[diag] storage before run:
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-12-17T11:19:40.195+08:00  INFO 3312 --- [campus-loop] [           main] FoundationSmoke                          : Starting FoundationSmoke using Java 25.0.5.1 with PID 3312 (/home/user/qa/probe-classes started by user in /home/user/qa/java_train_m4_linux)
+2026-12-17T11:19:40.216+08:00  INFO 3312 --- [campus-loop] [           main] FoundationSmoke                          : The following 1 profile is active: "test"
+2026-12-17T11:19:48.110+08:00  INFO 3312 --- [campus-loop] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 0 (http)
+2026-12-17T11:19:48.144+08:00  INFO 3312 --- [campus-loop] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-17T11:19:48.144+08:00  INFO 3312 --- [campus-loop] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.24]
+2026-12-17T11:19:48.705+08:00  INFO 3312 --- [campus-loop] [           main] org.apache.jasper.servlet.TldScanner     : At least one JAR was scanned for TLDs yet contained no TLDs. Enable debug logging for this logger for a complete list of JARs that were scanned but no TLDs were found in them. Skipping unneeded JARs during scanning can improve startup time and JSP compilation time.
+2026-12-17T11:19:48.716+08:00  INFO 3312 --- [campus-loop] [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 8164 ms
+2026-12-17T11:19:53.165+08:00  INFO 3312 --- [campus-loop] [           main] o.s.b.w.a.WelcomePageHandlerMapping      : Adding welcome page template: index
+2026-12-17T11:19:54.125+08:00  INFO 3312 --- [campus-loop] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 37939 (http) with context path '/'
+2026-12-17T11:19:54.162+08:00  INFO 3312 --- [campus-loop] [           main] FoundationSmoke                          : Started FoundationSmoke in 16.066 seconds (process running for 18.107)
+2026-12-17T11:19:54.336+08:00  INFO 3312 --- [campus-loop] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-17T11:19:54.357+08:00  INFO 3312 --- [campus-loop] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-17T11:19:54.643+08:00  INFO 3312 --- [campus-loop] [1-auto-1-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-17T11:19:54.644+08:00  INFO 3312 --- [campus-loop] [1-auto-1-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-17T11:19:54.646+08:00  INFO 3312 --- [campus-loop] [1-auto-1-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 2 ms
+2026-12-17T11:20:00.868+08:00  WARN 3312 --- [campus-loop] [           main] edu.csu.campusloop.common.CacheService   : Redis get degraded: RedisConnectionFailureException
+2026-12-17T11:20:00.882+08:00  WARN 3312 --- [campus-loop] [           main] edu.csu.campusloop.common.CacheService   : Redis increment degraded: RedisConnectionFailureException
+2026-12-17T11:20:01.038+08:00 ERROR 3312 --- [campus-loop] [1-auto-1-exec-5] e.c.c.common.GlobalExceptionHandler      : Request 59bda065-d959-4c3a-adee-b37c14f09e64 failed: org.springframework.jdbc.UncategorizedSQLException org.mybatis.spring.MyBatisExceptionTranslator.translateExceptionIfPossible(MyBatisExceptionTranslator.java:96)
+2026-12-17T11:20:01.578+08:00  WARN 3312 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job order-timeout row 2 failed: BizException
+2026-12-17T11:20:01.632+08:00  INFO 3312 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job order-timeout processed 2/3 rows
+2026-12-17T11:20:01.684+08:00  WARN 3312 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job order-timeout row 2 failed: BizException
+2026-12-17T11:20:01.684+08:00  INFO 3312 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job order-timeout processed 0/1 rows
+2026-12-17T11:20:01.773+08:00  INFO 3312 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job demand-expiry processed 1/1 rows
+2026-12-17T11:20:01.841+08:00  INFO 3312 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job departure-reminders processed 1/1 rows
+2026-12-17T11:20:01.886+08:00  INFO 3312 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job departure-items processed 1/1 rows
+2026-12-17T11:20:01.901+08:00  INFO 3312 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job departure-lists processed 1/1 rows
+2026-12-17T11:20:02.045+08:00  INFO 3312 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job daily-stats processed 2/2 rows
+2026-12-17T11:20:02.076+08:00  INFO 3312 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job daily-stats processed 2/2 rows
+2026-12-17T11:20:02.146+08:00  WARN 3312 --- [campus-loop] [           main] e.c.campusloop.common.NotifyDispatcher   : Notification event 12 failed: ValueInstantiationException
+2026-12-17T11:20:02.159+08:00  WARN 3312 --- [campus-loop] [           main] e.c.campusloop.common.NotifyDispatcher   : Notification event 12 failed: ValueInstantiationException
+2026-12-17T11:20:02.176+08:00  WARN 3312 --- [campus-loop] [           main] e.c.campusloop.common.NotifyDispatcher   : Notification event 12 failed: ValueInstantiationException
+2026-12-17T11:20:02.186+08:00  WARN 3312 --- [campus-loop] [           main] e.c.campusloop.common.NotifyDispatcher   : Notification event 12 failed: ValueInstantiationException
+2026-12-17T11:20:04.051+08:00 ERROR 3312 --- [campus-loop] [1-auto-1-exec-5] e.c.c.common.GlobalExceptionHandler      : Request 5fd7e203-2752-4baf-a7e1-a512549f502f failed: org.springframework.jdbc.UncategorizedSQLException org.mybatis.spring.MyBatisExceptionTranslator.translateExceptionIfPossible(MyBatisExceptionTranslator.java:96)
+2026-12-17T11:20:04.202+08:00 ERROR 3312 --- [campus-loop] [1-auto-1-exec-5] e.c.c.common.GlobalExceptionHandler      : Request 2b126d18-f9ed-41b8-9b83-44d526916e1b failed: org.springframework.jdbc.UncategorizedSQLException org.mybatis.spring.MyBatisExceptionTranslator.translateExceptionIfPossible(MyBatisExceptionTranslator.java:96)
+2026-12-17T11:20:05.617+08:00  WARN 3312 --- [campus-loop] [           main] org.apache.fontbox.ttf.CmapSubtable      : Format 14 cmap table is not supported and will be ignored
+2026-12-17T11:20:05.917+08:00  INFO 3312 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job donation-certificates processed 1/1 rows
+PASS: multipart WebP, size/count/MIME/traversal, retained cover/history, publish/edit rollback, PDF generation/proof, QR and Excel streams.
+2026-12-17T11:20:09.187+08:00  INFO 3312 --- [campus-loop] [           main] o.s.boot.tomcat.GracefulShutdown         : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-17T11:20:09.190+08:00  INFO 3312 --- [campus-loop] [tomcat-shutdown] o.s.boot.tomcat.GracefulShutdown         : Graceful shutdown complete
+2026-12-17T11:20:09.227+08:00  INFO 3312 --- [campus-loop] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-17T11:20:09.233+08:00  INFO 3312 --- [campus-loop] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+Exception in thread "main" java.lang.IllegalStateException: Task completed with exception
+	at java.base/java.util.concurrent.FutureTask.resultNow(FutureTask.java:221)
+	at FoundationSmoke.lambda$concurrentApprovals$2(FoundationSmoke.java:503)
+	at java.base/java.util.stream.ReferencePipeline$3$1.accept(ReferencePipeline.java:214)
+	at java.base/java.util.ArrayList$ArrayListSpliterator.forEachRemaining(ArrayList.java:1716)
+	at java.base/java.util.stream.AbstractPipeline.copyInto(AbstractPipeline.java:570)
+	at java.base/java.util.stream.AbstractPipeline.wrapAndCopyInto(AbstractPipeline.java:560)
+	at java.base/java.util.stream.AbstractPipeline.evaluate(AbstractPipeline.java:635)
+	at java.base/java.util.stream.AbstractPipeline.evaluateToArrayNode(AbstractPipeline.java:291)
+	at java.base/java.util.stream.ReferencePipeline.toArray(ReferencePipeline.java:652)
+	at java.base/java.util.stream.ReferencePipeline.toArray(ReferencePipeline.java:658)
+	at java.base/java.util.stream.ReferencePipeline.toList(ReferencePipeline.java:663)
+	at FoundationSmoke.concurrentApprovals(FoundationSmoke.java:503)
+	at FoundationSmoke.main(FoundationSmoke.java:266)
+exit=1 at 2026-12-17 11:20:10
+===== FoundationSmoke exit=1 ; probeLog=/home/user/qa/logs/m4-Linux-FoundationSmoke-run6-20261217.log ; deadlockLog=/home/user/qa/logs/m4-Linux-InnoDB-run6-20261217.log =====
+===== storage after run (staging residual) =====
+/home/user/qa/storage/campus_loop_qa_20261217/backup/export/20261217/FOCIsJfbXsElenjdXq2E4S44_xnoWu6oiAfLMhtxcOc.xlsx
+/home/user/qa/storage/campus_loop_qa_20261217/backup/export/20261217/vmnk2NCwniUW_U7M7q_oSGdhVFRtPdMM2CNHxObDpvE.xlsx
+/home/user/qa/storage/campus_loop_qa_20261217/backup/export/20261217/vXG31EoLz8GvLHabrfaRVYuNE-XyLQbvqH87mnNDJS4.xlsx
+/home/user/qa/storage/campus_loop_qa_20261217/certificate/202612/B25R11Mm1z0NBGUdphUQlAzdZfo0E1LNER15R_7aX94.pdf
+/home/user/qa/storage/campus_loop_qa_20261217/certificate/202612/uQ_n7WSOOJ32Z5_M1dPpx_Da_tuqHNZ4v9n6ukUllc0.pdf
+/home/user/qa/storage/campus_loop_qa_20261217/upload/avatar/202612/aG6F0gCJpNCC8HV31ayQhKEBinB3jh7XQM_zkMo1nG4.webp
+/home/user/qa/storage/campus_loop_qa_20261217/upload/item/202612/a6ELfvZhuJaoZKpO5alSi-8Elhuyng2dA-rSiqh9w8U.webp
+/home/user/qa/storage/campus_loop_qa_20261217/upload/item/202612/E_qtgq8RgzwFZKY1xSJdsCLs8Xuu0B9IMtHtIhrp7_s.png
+/home/user/qa/storage/campus_loop_qa_20261217/upload/item/202612/RdHaru8aEUsHL1845Kl9tmLm_YyseLOWki6Vg9KXIRg.webp

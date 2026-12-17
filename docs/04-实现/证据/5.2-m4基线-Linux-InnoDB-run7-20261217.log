@@ -1,0 +1,251 @@
+*************************** 1. row ***************************
+  Type: InnoDB
+  Name: 
+Status: 
+=====================================
+2026-12-17 11:20:45 139781725947456 INNODB MONITOR OUTPUT
+=====================================
+Per second averages calculated from the last 34 seconds
+-----------------
+BACKGROUND THREAD
+-----------------
+srv_master_thread loops: 64 srv_active, 0 srv_shutdown, 437 srv_idle
+srv_master_thread log flush and writes: 0
+----------
+SEMAPHORES
+----------
+OS WAIT ARRAY INFO: reservation count 1471
+OS WAIT ARRAY INFO: signal count 1450
+RW-shared spins 0, rounds 0, OS waits 0
+RW-excl spins 0, rounds 0, OS waits 0
+RW-sx spins 0, rounds 0, OS waits 0
+Spin rounds per wait: 0.00 RW-shared, 0.00 RW-excl, 0.00 RW-sx
+------------------------
+LATEST DETECTED DEADLOCK
+------------------------
+2026-12-17 11:20:43 139781435647552
+*** (1) TRANSACTION:
+TRANSACTION 5419, ACTIVE 0 sec starting index read
+mysql tables in use 1, locked 1
+LOCK WAIT 4 lock struct(s), heap size 1128, 2 row lock(s)
+MySQL thread id 54, OS thread handle 139781393684032, query id 4802 localhost 127.0.0.1 qa statistics
+SELECT id, role, verify_status, status, credit_score FROM `user`
+        WHERE id = 6 AND is_deleted = 0 FOR UPDATE
+
+*** (1) HOLDS THE LOCK(S):
+RECORD LOCKS space id 112 page no 4 n bits 96 index PRIMARY of table `campus_loop_qa_20261217`.`item` trx id 5419 lock_mode X locks rec but not gap
+Record lock, heap no 22 PHYSICAL RECORD: n_fields 24; compact format; info bits 0
+ 0: len 4; hex 80000019; asc     ;;
+ 1: len 6; hex 000000001528; asc      (;;
+ 2: len 7; hex 010000016c02a7; asc     l  ;;
+ 3: len 4; hex 80000006; asc     ;;
+ 4: len 4; hex 8000000b; asc     ;;
+ 5: SQL NULL;
+ 6: SQL NULL;
+ 7: len 12; hex 71612d6361702d6669727374; asc qa-cap-first;;
+ 8: len 2; hex 7161; asc qa;;
+ 9: len 3; hex 6e6577; asc new;;
+ 10: len 7; hex 636f6e7369676e; asc consign;;
+ 11: SQL NULL;
+ 12: len 5; hex 8000000a00; asc      ;;
+ 13: len 4; hex 6d61696e; asc main;;
+ 14: SQL NULL;
+ 15: SQL NULL;
+ 16: len 1; hex 80; asc  ;;
+ 17: SQL NULL;
+ 18: SQL NULL;
+ 19: len 4; hex 80000000; asc     ;;
+ 20: SQL NULL;
+ 21: len 5; hex 99bba2b52b; asc     +;;
+ 22: len 5; hex 99bba2b52b; asc     +;;
+ 23: len 1; hex 80; asc  ;;
+
+
+*** (1) WAITING FOR THIS LOCK TO BE GRANTED:
+RECORD LOCKS space id 108 page no 4 n bits 80 index PRIMARY of table `campus_loop_qa_20261217`.`user` trx id 5419 lock_mode X locks rec but not gap waiting
+Record lock, heap no 6 PHYSICAL RECORD: n_fields 22; compact format; info bits 0
+ 0: len 4; hex 80000006; asc     ;;
+ 1: len 6; hex 00000000151c; asc       ;;
+ 2: len 7; hex 810000008b0110; asc        ;;
+ 3: len 11; hex 71615f6c6976655f636170; asc qa_live_cap;;
+ 4: len 11; hex 71615f6c6976655f636170; asc qa_live_cap;;
+ 5: len 30; hex 243261243130243561483454465231424f41566a746675492e645767654e; asc [BCRYPT_REDACTED]; (total 60 bytes);
+ 6: len 27; hex 71615f6c6976655f636170406578616d706c652e696e76616c6964; asc qa_live_cap@example.invalid;;
+ 7: SQL NULL;
+ 8: SQL NULL;
+ 9: len 7; hex 73747564656e74; asc student;;
+ 10: len 4; hex 6d61696e; asc main;;
+ 11: SQL NULL;
+ 12: SQL NULL;
+ 13: SQL NULL;
+ 14: len 4; hex 80000064; asc    d;;
+ 15: len 1; hex 81; asc  ;;
+ 16: len 1; hex 81; asc  ;;
+ 17: len 4; hex 80000000; asc     ;;
+ 18: SQL NULL;
+ 19: len 5; hex 99bba2b52b; asc     +;;
+ 20: len 5; hex 99bba2b52b; asc     +;;
+ 21: len 1; hex 80; asc  ;;
+
+
+*** (2) TRANSACTION:
+TRANSACTION 5418, ACTIVE 0 sec fetching rows
+mysql tables in use 1, locked 1
+LOCK WAIT 6 lock struct(s), heap size 1128, 23 row lock(s)
+MySQL thread id 53, OS thread handle 139781725947456, query id 4803 localhost 127.0.0.1 qa executing
+SELECT id FROM item WHERE owner_id = 6 AND status IN (0, 1, 2) AND is_deleted = 0
+        ORDER BY id LIMIT 11 FOR SHARE
+
+*** (2) HOLDS THE LOCK(S):
+RECORD LOCKS space id 108 page no 4 n bits 80 index PRIMARY of table `campus_loop_qa_20261217`.`user` trx id 5418 lock_mode X locks rec but not gap
+Record lock, heap no 6 PHYSICAL RECORD: n_fields 22; compact format; info bits 0
+ 0: len 4; hex 80000006; asc     ;;
+ 1: len 6; hex 00000000151c; asc       ;;
+ 2: len 7; hex 810000008b0110; asc        ;;
+ 3: len 11; hex 71615f6c6976655f636170; asc qa_live_cap;;
+ 4: len 11; hex 71615f6c6976655f636170; asc qa_live_cap;;
+ 5: len 30; hex 243261243130243561483454465231424f41566a746675492e645767654e; asc [BCRYPT_REDACTED]; (total 60 bytes);
+ 6: len 27; hex 71615f6c6976655f636170406578616d706c652e696e76616c6964; asc qa_live_cap@example.invalid;;
+ 7: SQL NULL;
+ 8: SQL NULL;
+ 9: len 7; hex 73747564656e74; asc student;;
+ 10: len 4; hex 6d61696e; asc main;;
+ 11: SQL NULL;
+ 12: SQL NULL;
+ 13: SQL NULL;
+ 14: len 4; hex 80000064; asc    d;;
+ 15: len 1; hex 81; asc  ;;
+ 16: len 1; hex 81; asc  ;;
+ 17: len 4; hex 80000000; asc     ;;
+ 18: SQL NULL;
+ 19: len 5; hex 99bba2b52b; asc     +;;
+ 20: len 5; hex 99bba2b52b; asc     +;;
+ 21: len 1; hex 80; asc  ;;
+
+
+*** (2) WAITING FOR THIS LOCK TO BE GRANTED:
+RECORD LOCKS space id 112 page no 4 n bits 96 index PRIMARY of table `campus_loop_qa_20261217`.`item` trx id 5418 lock mode S waiting
+Record lock, heap no 22 PHYSICAL RECORD: n_fields 24; compact format; info bits 0
+ 0: len 4; hex 80000019; asc     ;;
+ 1: len 6; hex 000000001528; asc      (;;
+ 2: len 7; hex 010000016c02a7; asc     l  ;;
+ 3: len 4; hex 80000006; asc     ;;
+ 4: len 4; hex 8000000b; asc     ;;
+ 5: SQL NULL;
+ 6: SQL NULL;
+ 7: len 12; hex 71612d6361702d6669727374; asc qa-cap-first;;
+ 8: len 2; hex 7161; asc qa;;
+ 9: len 3; hex 6e6577; asc new;;
+ 10: len 7; hex 636f6e7369676e; asc consign;;
+ 11: SQL NULL;
+ 12: len 5; hex 8000000a00; asc      ;;
+ 13: len 4; hex 6d61696e; asc main;;
+ 14: SQL NULL;
+ 15: SQL NULL;
+ 16: len 1; hex 80; asc  ;;
+ 17: SQL NULL;
+ 18: SQL NULL;
+ 19: len 4; hex 80000000; asc     ;;
+ 20: SQL NULL;
+ 21: len 5; hex 99bba2b52b; asc     +;;
+ 22: len 5; hex 99bba2b52b; asc     +;;
+ 23: len 1; hex 80; asc  ;;
+
+*** WE ROLL BACK TRANSACTION (1)
+------------
+TRANSACTIONS
+------------
+Trx id counter 5420
+Purge done for trx's n:o < 5418 undo n:o < 0 state: running but idle
+History list length 74
+LIST OF TRANSACTIONS FOR EACH SESSION:
+---TRANSACTION 421256880172248, not started
+0 lock struct(s), heap size 1128, 0 row lock(s)
+---TRANSACTION 421256880171440, not started
+0 lock struct(s), heap size 1128, 0 row lock(s)
+---TRANSACTION 421256880170632, not started
+0 lock struct(s), heap size 1128, 0 row lock(s)
+--------
+FILE I/O
+--------
+I/O thread 0 state: waiting for completed aio requests (insert buffer thread)
+I/O thread 1 state: waiting for completed aio requests (read thread)
+I/O thread 2 state: waiting for completed aio requests (read thread)
+I/O thread 3 state: waiting for completed aio requests (read thread)
+I/O thread 4 state: waiting for completed aio requests (read thread)
+I/O thread 5 state: waiting for completed aio requests (write thread)
+I/O thread 6 state: waiting for completed aio requests (write thread)
+I/O thread 7 state: waiting for completed aio requests (write thread)
+I/O thread 8 state: waiting for completed aio requests (write thread)
+Pending normal aio reads: [0, 0, 0, 0] , aio writes: [0, 0, 0, 0] ,
+ ibuf aio reads:
+Pending flushes (fsync) log: 0; buffer pool: 0
+902 OS file reads, 17673 OS file writes, 10792 OS fsyncs
+0.17 reads/s, 16384 avg bytes/read, 130.46 writes/s, 80.15 fsyncs/s
+-------------------------------------
+INSERT BUFFER AND ADAPTIVE HASH INDEX
+-------------------------------------
+Ibuf: size 1, free list len 0, seg size 2, 0 merges
+merged operations:
+ insert 0, delete mark 0, delete 0
+discarded operations:
+ insert 0, delete mark 0, delete 0
+Hash table size 34679, node heap has 4 buffer(s)
+Hash table size 34679, node heap has 3 buffer(s)
+Hash table size 34679, node heap has 2 buffer(s)
+Hash table size 34679, node heap has 2 buffer(s)
+Hash table size 34679, node heap has 2 buffer(s)
+Hash table size 34679, node heap has 1 buffer(s)
+Hash table size 34679, node heap has 2 buffer(s)
+Hash table size 34679, node heap has 2 buffer(s)
+784.07 hash searches/s, 968.53 non-hash searches/s
+---
+LOG
+---
+Log capacity                 104857600
+Log capacity used            104857600
+Log sequence number          33200367
+Log buffer assigned up to    33200367
+Log buffer completed up to   33200367
+Log written up to            33200367
+Log flushed up to            33200367
+Added dirty pages up to      33200367
+Pages flushed up to          32940216
+Last checkpoint at           32940216
+Log minimum file id is       5
+Log maximum file id is       10
+8637 log i/o's done, 69.49 log i/o's/second
+----------------------
+BUFFER POOL AND MEMORY
+----------------------
+Total large memory allocated 0
+Dictionary memory allocated 1247074
+Buffer pool size   8192
+Free buffers       5797
+Database pages     2377
+Old database pages 857
+Modified db pages  65
+Pending reads      0
+Pending writes: LRU 0, flush list 0, single page 0
+Pages made young 1778, not young 3406
+14.74 youngs/s, 32.56 non-youngs/s
+Pages read 877, created 1567, written 6455
+0.17 reads/s, 9.08 creates/s, 42.99 writes/s
+Buffer pool hit rate 1000 / 1000, young-making rate 2 / 1000 not 6 / 1000
+Pages read ahead 0.00/s, evicted without access 0.00/s, Random read ahead 0.00/s
+LRU len: 2377, unzip_LRU len: 0
+I/O sum[1946]:cur[0], unzip sum[0]:cur[0]
+--------------
+ROW OPERATIONS
+--------------
+0 queries inside InnoDB, 0 queries in queue
+0 read views open inside InnoDB
+Process ID=2522, Main thread ID=139781410469440 , state=sleeping
+Number of rows inserted 648, updated 389, deleted 24, read 4005
+5.76 inserts/s, 3.76 updates/s, 0.24 deletes/s, 37.12 reads/s
+Number of system rows inserted 7349, updated 37121, deleted 5303, read 110372
+53.94 inserts/s, 301.90 updates/s, 51.88 deletes/s, 838.45 reads/s
+----------------------------
+END OF INNODB MONITOR OUTPUT
+============================
+

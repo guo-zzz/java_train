@@ -1,0 +1,17 @@
+date: 2026-12-17 11:22:10 +08
+host: <LINUX-VM>
+os: Ubuntu 22.04.5 LTS
+kernel: 6.6.95.bck.4-rc6-amd64
+cpu_cores: 2
+               total        used        free      shared  buff/cache   available
+Mem:           3.9Gi       971Mi       2.3Gi        18Mi       656Mi       2.9Gi
+overlay         9.8G  543M  9.3G   6% /
+java: openjdk version "25.0.5.1" 2026-11-17 LTS
+mvn: Apache Maven 3.10.3 (4234abdc589185140e07bdddc1df8641e20288df)
+mysql_client: mysql  Ver 8.0.46-0ubuntu0.22.04.6 for Linux on x86_64 ((Ubuntu))
+mysqld: /usr/sbin/mysqld  Ver 8.0.46-0ubuntu0.22.04.6 for Linux on x86_64 ((Ubuntu))
+redis: Redis server v=6.0.16 sha=00000000:0 malloc=jemalloc-5.2.1 bits=64 build=d6ed09173b889769
+mysql_ping: mysqld is alive
+redis_ping: PONG
+m4_HEAD: e7d824837a6203af302398d005a475680cf86112
+m4_branch: feature/m4-donation-integration
