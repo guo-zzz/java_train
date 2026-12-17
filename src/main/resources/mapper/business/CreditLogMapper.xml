@@ -50,4 +50,10 @@
             `event_key` = #{eventKey},
         </trim>
     </insert>
+    <select id="lastAward" resultType="java.time.LocalDateTime">
+        SELECT l.created_at FROM credit_log l JOIN review r ON r.id=l.biz_id AND r.to_user_id=l.user_id
+        WHERE l.user_id=#{target} AND r.from_user_id=#{sender} AND l.biz_type='review' AND l.rule_code='good_review'
+        AND l.delta>0 AND NOT EXISTS(SELECT 1 FROM credit_appeal a WHERE a.credit_log_id=l.id AND a.reversal_log_id IS NOT NULL)
+        ORDER BY l.created_at DESC,l.id DESC LIMIT 1
+    </select>
 </mapper>

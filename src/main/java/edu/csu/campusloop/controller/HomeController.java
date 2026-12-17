@@ -112,6 +112,7 @@ public class HomeController {
             model.addAttribute("role", user.role().code());
             model.addAttribute("verifyStatus", user.verifyStatus());
             model.addAttribute("verified", Integer.valueOf(Statuses.Verify.APPROVED.code()).equals(user.verifyStatus()));
+            model.addAttribute("tradeVerified", Statuses.Verify.permitsStudentActivity(user.verifyStatus()));
         }
     }
 
@@ -149,7 +150,7 @@ public class HomeController {
     @GetMapping("/pages/login")
     public String login(@RequestParam(defaultValue = "") String next, Model model) {
         model.addAttribute("campuses", pages.campuses());
-        if (next.matches("/pages/(publish|profile|messages|dashboard|ledger|admin/audit|admin/config|admin/report|admin/log|admin/account|items/[0-9]+|modules/(chat|swap|departure))")) {
+        if (next.matches("/pages/(publish|trade|profile|messages|dashboard|ledger|admin/audit|admin/config|admin/report|admin/log|admin/account|items/[0-9]+|modules/(chat|swap|departure))")) {
             model.addAttribute("afterLogin", next);
         }
         return view(model, "login", "登录");
@@ -300,12 +301,27 @@ public class HomeController {
         return view(model, "ledger", "捐赠台账");
     }
 
+    @GetMapping("/pages/trade")
+    public String trade(Model model) {
+        var u = UserContext.current();
+        boolean admin = u != null && u.role() == Role.ADMIN;
+        if (allowed(model, admin ? Role.ADMIN : Role.STUDENT, "/pages/trade")) {
+            model.addAttribute("tradeUser", profiles.profile().data());
+            model.addAttribute("places", pages.tradePlaces(u.campus()));
+        }
+        return view(model, "trade", admin ? "积分申诉复核" : "我的流转");
+    }
+
     @GetMapping("/pages/modules/{key}")
     public String module(@PathVariable String key, Model model) {
         var module = MODULES.get(key);
         if (module == null) {
             model.addAttribute("emptyTitle", "页面不存在");
             return view(model, "module", "未找到");
+        }
+        if ("swap".equals(key)) {
+            model.addAttribute("activePage", "swap");
+            return trade(model);
         }
         if ("departure".equals(key)) {
             if (allowed(model, null, "/pages/modules/" + key)) {

@@ -11,6 +11,10 @@ public record SwapView(
     Integer confirmedCount,
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime appointmentAt,
     String tradePlace,
-    List<ConfirmFlag> confirmFlags
+    List<ConfirmFlag> confirmFlags,
+    List<ConfirmFlag> appointmentFlags,
+    List<ConfirmFlag> arrivalFlags,
+    List<ConfirmFlag> verificationFlags,
+    String cancelReason
 ) {
 }

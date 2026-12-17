@@ -111,11 +111,15 @@ public class ItemStateService {
         ownership.requireAdmin();
         String reason = optional(remark);
         BizException.isTrue((pass || reason != null) && (remark == null || remark.length() <= 255), ResultCode.PARAM_ERROR);
+        // 与发布、重提统一先锁发布者。若先各自锁一件待审品，再扫描该用户全部物品，会形成循环等待。
+        var candidate = items.findById(itemId);
+        BizException.isTrue(candidate != null, ResultCode.NOT_FOUND);
+        var publisher = pass ? users.findPublisherForUpdate(candidate.ownerId) : null;
         var row = lockedRow(itemId);
+        BizException.isTrue(candidate.ownerId.equals(row.ownerId), ResultCode.INVALID_STATE);
         BizException.isTrue(row.status == PENDING.code() && unreserved(row), ResultCode.INVALID_STATE);
         Statuses.Item next = pass ? LIVE : REJECTED;
         if (pass) {
-            var publisher = users.findPublisherForUpdate(row.ownerId);
             BizException.isTrue(publisher != null && publisher.status == Statuses.User.ENABLED.code()
                     && Role.STUDENT.code().equals(publisher.role)
                     && Statuses.Verify.permitsStudentActivity(publisher.verifyStatus), ResultCode.FORBIDDEN);

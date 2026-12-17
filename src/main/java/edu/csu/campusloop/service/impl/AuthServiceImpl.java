@@ -28,6 +28,8 @@ import edu.csu.campusloop.vo.VerifyStatusView;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import edu.csu.campusloop.service.CreditService;
+import edu.csu.campusloop.dto.CreditEvent;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +38,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class AuthServiceImpl implements AuthService {
     private final UserMapper users;
+    private final CreditService credit;
     private final BCryptPasswordEncoder passwords;
     private final SessionManager sessions;
     private final CaptchaService captcha;
@@ -43,9 +46,10 @@ public class AuthServiceImpl implements AuthService {
     private final TransactionTemplate transaction;
     private final String absentUserDigest;
 
-    public AuthServiceImpl(UserMapper users, BCryptPasswordEncoder passwords, SessionManager sessions,
+    public AuthServiceImpl(CreditService credit, UserMapper users, BCryptPasswordEncoder passwords, SessionManager sessions,
                            CaptchaService captcha, SysDictMapper dictionary, PlatformTransactionManager transactions) {
         this.users = users;
+        this.credit = credit;
         this.passwords = passwords;
         this.sessions = sessions;
         this.captcha = captcha;
@@ -101,10 +105,12 @@ public class AuthServiceImpl implements AuthService {
         user.studentNo = input.studentNo().strip();
         user.campus = campus.dictCode;
         user.role = Role.STUDENT.code();
-        user.creditScore = 100;
+        user.creditScore = 0; // 同一事务由初始积分流水记入 100 分
         user.verifyStatus = Statuses.Verify.EMAIL_VERIFIED.code();
         return transaction.execute(status -> {
             BizException.isTrue(users.insert(user) == 1, ResultCode.SYSTEM_ERROR);
+            credit.apply(new CreditEvent("user:init:" + user.id, user.id, "init", 100,
+                    "init", user.id, "注册初始积分"));
             return Result.ok(new RegisterView(user.id, user.verifyStatus));
         });
     }

@@ -168,4 +168,14 @@
         <if test="categoryId != null">AND category_id = #{categoryId}</if>
         ORDER BY created_at ASC, id ASC LIMIT #{limit} OFFSET #{offset}
     </select>
+    <select id="cycleStart" resultType="string">
+        SELECT CONCAT_WS(',',a.id,b.id,c.id) FROM item a JOIN item b ON b.campus=a.campus AND b.owner_id!=a.owner_id
+        JOIN item c ON c.campus=a.campus AND c.owner_id NOT IN (a.owner_id,b.owner_id)
+        WHERE a.owner_id=#{uid} AND a.campus=#{campus} <if test="item != null">AND a.id=#{item}</if>
+        AND a.status=1 AND b.status=1 AND c.status=1 AND a.is_deleted=0 AND b.is_deleted=0 AND c.is_deleted=0
+        AND a.trade_mode='exchange' AND b.trade_mode='exchange' AND c.trade_mode='exchange'
+        AND LOCATE(TRIM(a.expect_item),b.title)>0 AND LOCATE(TRIM(b.expect_item),c.title)>0 AND LOCATE(TRIM(c.expect_item),a.title)>0
+        AND NOT EXISTS(SELECT 1 FROM swap_member WHERE active_item_id IN (a.id,b.id,c.id))
+        ORDER BY a.id,b.id,c.id LIMIT 1
+    </select>
 </mapper>

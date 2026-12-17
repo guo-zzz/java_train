@@ -16,4 +16,12 @@ public interface ExchangeOrderMapper {
     int verifyParty(@Param("id") Integer id, @Param("fromParty") boolean fromParty,
                     @Param("verifiedAt") java.time.LocalDateTime verifiedAt);
     int finishSignoff(@Param("id") Integer id, @Param("finishedAt") java.time.LocalDateTime finishedAt);
+
+    long countOrders(@Param("uid") Integer uid, @Param("role") String role, @Param("status") Integer status);
+
+    java.util.List<ExchangeOrder> listOrders(@Param("uid") Integer uid, @Param("role") String role, @Param("status") Integer status, @Param("offset") long offset, @Param("limit") Integer limit);
+
+    int change(@Param("o") ExchangeOrder o, @Param("keepTime") boolean keepTime);
+
+    boolean busy(@Param("uid") Integer uid, @Param("slot") java.time.LocalDateTime slot, @Param("orderId") Integer orderId, @Param("groupId") Integer groupId);
 }

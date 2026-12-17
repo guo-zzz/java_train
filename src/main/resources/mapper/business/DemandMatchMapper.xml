@@ -44,4 +44,13 @@
         UPDATE demand_match SET status = 3 WHERE demand_id = #{demandId} AND item_id = #{itemId}
           AND status IN (0, 1, 2) AND is_deleted = 0
     </update>
+    <update id="orderMatch">
+        UPDATE demand_match SET status=2 WHERE demand_id=#{demand} AND item_id=#{item}
+        AND supplier_id=#{owner} AND status IN (0,1) AND is_deleted=0
+    </update>
+    <update id="releaseMatch">
+        UPDATE demand_match m JOIN demand d ON d.id=m.demand_id
+        SET m.status=IF(d.status=1 AND d.deadline>NOW(),1,4)
+        WHERE m.demand_id=#{demand} AND m.item_id=#{item} AND m.status=2 AND m.is_deleted=0
+    </update>
 </mapper>

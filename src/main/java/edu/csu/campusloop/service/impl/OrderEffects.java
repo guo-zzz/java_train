@@ -4,13 +4,12 @@ import edu.csu.campusloop.common.BizException;
 import edu.csu.campusloop.common.NotifyOutboxService;
 import edu.csu.campusloop.common.ResultCode;
 import edu.csu.campusloop.common.Statuses;
-import edu.csu.campusloop.entity.CreditLog;
+import edu.csu.campusloop.dto.CreditEvent;
 import edu.csu.campusloop.entity.ExchangeOrder;
-import edu.csu.campusloop.mapper.CreditLogMapper;
+import edu.csu.campusloop.service.CreditService;
 import edu.csu.campusloop.mapper.DemandMapper;
 import edu.csu.campusloop.mapper.DemandMatchMapper;
 import edu.csu.campusloop.mapper.SysDictMapper;
-import edu.csu.campusloop.mapper.UserMapper;
 import edu.csu.campusloop.util.JsonUtil;
 import java.time.LocalDateTime;
 import java.util.TreeSet;
@@ -24,20 +23,18 @@ public class OrderEffects {
     private final ItemStateService itemStates;
     private final DemandMapper demands;
     private final DemandMatchMapper matches;
-    private final CreditLogMapper credit;
-    private final UserMapper users;
+    private final CreditService credit;
     private final SysDictMapper dicts;
     private final JsonUtil json;
     private final NotifyOutboxService outbox;
 
     public OrderEffects(ItemStateService itemStates, DemandMapper demands, DemandMatchMapper matches,
-                        CreditLogMapper credit, UserMapper users, SysDictMapper dicts,
+                        CreditService credit, SysDictMapper dicts,
                         JsonUtil json, NotifyOutboxService outbox) {
         this.itemStates = itemStates;
         this.demands = demands;
         this.matches = matches;
         this.credit = credit;
-        this.users = users;
         this.dicts = dicts;
         this.json = json;
         this.outbox = outbox;
@@ -56,17 +53,8 @@ public class OrderEffects {
         BizException.isTrue(delta != null && delta.isInt(), ResultCode.SYSTEM_ERROR);
         int amount = delta.intValue();
         for (Integer party : new TreeSet<>(java.util.List.of(order.fromUserId, order.toUserId))) {
-            BizException.isTrue(users.addCredit(party, amount) == 1, ResultCode.SYSTEM_ERROR);
-            var entry = new CreditLog();
-            entry.userId = party;
-            entry.bizType = "finish";
-            entry.bizId = order.id;
-            entry.ruleCode = "complete";
-            entry.delta = amount;
-            entry.balanceAfter = users.creditBalance(party);
-            entry.reason = "完成流转";
-            entry.eventKey = "credit:finish:order:" + order.id + ":" + party;
-            BizException.isTrue(credit.insert(entry) == 1, ResultCode.SYSTEM_ERROR);
+            credit.apply(new CreditEvent("order:" + order.id + ":" + party + ":complete", party,
+                    "complete", amount, "finish", order.id, "完成流转"));
             outbox.enqueue("order:finish:" + order.id + ":" + party, party, "order", "order", order.id,
                     new NotifyOutboxService.Payload("流转已完成", "双方已核销，本次流转已完成。"));
         }
@@ -75,6 +63,9 @@ public class OrderEffects {
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)
     public void release(ExchangeOrder order) {
         updateItems(order, Statuses.Item.LIVE);
+        if (order.demandId != null) {
+            matches.releaseMatch(order.demandId, order.itemId);
+        }
     }
 
     private void updateItems(ExchangeOrder order, Statuses.Item next) {

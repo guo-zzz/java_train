@@ -65,4 +65,7 @@
     <update id="satisfy">
         UPDATE demand SET status = 2 WHERE id = #{id} AND is_deleted = 0 AND status = 1 AND deadline &gt; #{now}
     </update>
+    <select id="findForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM demand WHERE id=#{id} AND is_deleted=0 FOR UPDATE
+    </select>
 </mapper>

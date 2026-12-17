@@ -11,4 +11,8 @@ public interface DemandMatchMapper {
 
     int invalidate(@Param("demandId") Integer demandId, @Param("keepItemId") Integer keepItemId);
     int satisfy(@Param("demandId") Integer demandId, @Param("itemId") Integer itemId);
+
+    int orderMatch(@Param("demand") Integer demand, @Param("item") Integer item, @Param("owner") Integer owner);
+
+    int releaseMatch(@Param("demand") Integer demand, @Param("item") Integer item);
 }

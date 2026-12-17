@@ -40,4 +40,25 @@
             `cancel_reason` = #{cancelReason},
         </trim>
     </insert>
+    <select id="findForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM swap_group WHERE id=#{id} AND is_deleted=0 FOR UPDATE
+    </select>
+    <update id="change">
+        UPDATE swap_group SET status=#{g.status}, appointment_at=#{g.appointmentAt}, trade_place=#{g.tradePlace},
+        verify_token_hash=#{g.verifyTokenHash}, verify_expires_at=#{g.verifyExpiresAt}, finished_at=#{g.finishedAt},
+        cancel_reason=#{g.cancelReason} <if test="keepTime">,updated_at=updated_at</if> WHERE id=#{g.id}
+    </update>
+    <select id="mine" resultMap="row">
+        SELECT <include refid="columns"/> FROM swap_group WHERE campus=#{campus} AND is_deleted=0
+        AND id IN (SELECT group_id FROM swap_member WHERE user_id=#{uid} AND is_deleted=0
+        <if test="item != null">AND give_item_id=#{item}</if>)
+        ORDER BY status IN (0,1,2) DESC,id DESC LIMIT 100
+    </select>
+    <select id="dueIds" resultType="int">
+        SELECT id FROM swap_group g WHERE is_deleted=0 AND
+        ((status IN (0,1) AND updated_at &lt;= DATE_SUB(#{now}, INTERVAL 24 HOUR))
+        OR (status=2 AND verify_expires_at &lt;= #{now}))
+        AND NOT EXISTS(SELECT 1 FROM notify_outbox WHERE event_key=CONCAT('swap:partial:',g.id))
+        ORDER BY id LIMIT #{limit}
+    </select>
 </mapper>

@@ -13,4 +13,6 @@ public interface CreditLogMapper {
     long countByUser(@Param("userId") Integer userId);
     java.util.List<CreditLog> findByUser(@Param("userId") Integer userId,
                                         @Param("offset") long offset, @Param("limit") int limit);
+
+    java.time.LocalDateTime lastAward(@Param("sender") Integer sender, @Param("target") Integer target);
 }

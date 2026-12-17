@@ -13,6 +13,7 @@
     <c:if test="${page eq 'dashboard' and empty accessCode}">
         <script defer src="${ctx}/vendor/echarts/echarts.min.js"></script>
     </c:if>
+    <script defer src="${ctx}/js/trade.js"></script>
     <script defer src="${ctx}/js/app.js"></script>
 </head>
 <body>

@@ -121,6 +121,8 @@
         finally { button.disabled = false; }
     }
 
+    window.initTrade?.({api, context, node, toast, showError, withButton, ApiError});
+
     function parameters(form) {
         return new URLSearchParams(Array.from(new FormData(form)).filter(([, value]) => value !== ""));
     }

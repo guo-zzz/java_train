@@ -35,4 +35,6 @@ public interface ItemMapper {
                                      @Param("offset") long offset, @Param("limit") int limit);
 
     java.util.List<Item> findByIds(@Param("ids") java.util.List<Integer> ids);
+
+    String cycleStart(@Param("uid") Integer uid, @Param("item") Integer item, @Param("campus") String campus);
 }

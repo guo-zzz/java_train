@@ -98,7 +98,8 @@ public class ItemServiceImpl implements ItemService {
     @AuditLog(operation = "item.update", bizType = "item")
     @Transactional(rollbackFor = Exception.class)
     public Result<ItemPublishView> update(ItemUpdateDto input) {
-        ownership.requireVerifiedStudent();
+        var publisher = ownership.requireVerifiedStudent();
+        users.findPublisherForUpdate(publisher.userId());
         var previous = states.owned(input.itemId());
         states.requireEditable(previous);
         states.requireResubmitQuota(previous);

@@ -111,4 +111,30 @@
         WHERE id = #{id} AND is_deleted = 0 AND order_status = 2
           AND from_verified_at IS NOT NULL AND to_verified_at IS NOT NULL
     </update>
+    <select id="countOrders" resultType="long">
+        SELECT COUNT(*) FROM exchange_order WHERE is_deleted=0 AND (from_user_id=#{uid} OR to_user_id=#{uid})
+        <if test="role == 'from'">AND from_user_id=#{uid}</if>
+        <if test="role == 'to'">AND to_user_id=#{uid}</if>
+        <if test="status != null">AND order_status=#{status}</if>
+    </select>
+    <select id="listOrders" resultMap="row">
+        SELECT <include refid="columns"/> FROM exchange_order WHERE is_deleted=0 AND (from_user_id=#{uid} OR to_user_id=#{uid})
+        <if test="role == 'from'">AND from_user_id=#{uid}</if>
+        <if test="role == 'to'">AND to_user_id=#{uid}</if>
+        <if test="status != null">AND order_status=#{status}</if> ORDER BY id DESC LIMIT #{offset},#{limit}
+    </select>
+    <update id="change">
+        UPDATE exchange_order SET order_status=#{o.orderStatus}, agreed_price=#{o.agreedPrice}, close_reason=#{o.closeReason},
+        appointment_at=#{o.appointmentAt}, trade_place=#{o.tradePlace}, appointment_from_ok=#{o.appointmentFromOk},
+        appointment_to_ok=#{o.appointmentToOk}, verify_token_hash=#{o.verifyTokenHash}, verify_expires_at=#{o.verifyExpiresAt}
+        <if test="keepTime">,updated_at=updated_at</if>
+        WHERE id=#{o.id} AND is_deleted=0 AND from_verified_at IS NULL AND to_verified_at IS NULL
+    </update>
+    <select id="busy" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM exchange_order WHERE is_deleted=0 AND order_status IN (1,2)
+        AND appointment_at=#{slot} AND id!=#{orderId} AND (from_user_id=#{uid} OR to_user_id=#{uid}))
+        OR EXISTS(SELECT 1 FROM swap_group g JOIN swap_member m ON m.group_id=g.id
+        WHERE g.is_deleted=0 AND m.is_deleted=0 AND g.status IN (1,2) AND g.id!=#{groupId}
+        AND g.appointment_at=#{slot} AND m.user_id=#{uid})
+    </select>
 </mapper>

@@ -12,4 +12,6 @@ public interface DemandMapper {
     java.util.List<Integer> dueIds(@Param("now") java.time.LocalDateTime now, @Param("limit") int limit);
     int expire(@Param("id") Integer id, @Param("now") java.time.LocalDateTime now);
     int satisfy(@Param("id") Integer id, @Param("now") java.time.LocalDateTime now);
+
+    Demand findForUpdate(@Param("id") Integer id);
 }

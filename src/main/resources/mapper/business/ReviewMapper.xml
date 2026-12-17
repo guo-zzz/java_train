@@ -35,4 +35,13 @@
             `content` = #{content},
         </trim>
     </insert>
+    <select id="submitted" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM review WHERE from_user_id=#{uid} AND (order_id=#{order} OR swap_group_id=#{group}))
+    </select>
+    <select id="total" resultType="long">
+        SELECT COUNT(*) FROM review WHERE to_user_id=#{id} AND is_deleted=0
+    </select>
+    <select id="received" resultMap="row">
+        SELECT <include refid="columns"/> FROM review WHERE to_user_id=#{id} AND is_deleted=0 ORDER BY id DESC LIMIT #{offset},#{limit}
+    </select>
 </mapper>

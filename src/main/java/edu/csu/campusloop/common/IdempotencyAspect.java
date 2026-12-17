@@ -27,12 +27,17 @@ public class IdempotencyAspect {
     private final RequestFingerprint fingerprint;
     private final ObjectMapper mapper;
     private final TransactionTemplate business;
+    private final TransactionTemplate currentReads;
 
     public IdempotencyAspect(IdempotencyService idempotency, RequestFingerprint fingerprint, ObjectMapper mapper,
                              PlatformTransactionManager transactions) {
         this.idempotency = idempotency;
         this.fingerprint = fingerprint;
         this.mapper = mapper;
+        // 按参与人行锁串行化后，冲突查询必须看到前一事务刚提交的预约和记分。
+        currentReads = new TransactionTemplate(transactions);
+        currentReads.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        currentReads.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         this.business = new TransactionTemplate(transactions);
         this.business.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -55,7 +60,7 @@ public class IdempotencyAspect {
         }
 
         try {
-            Result<?> reply = business.execute(status -> {
+            Result<?> reply = (operation.readCommitted() ? currentReads : business).execute(status -> {
                 Result<?> result;
                 try {
                     result = (Result<?>) invocation.proceed();

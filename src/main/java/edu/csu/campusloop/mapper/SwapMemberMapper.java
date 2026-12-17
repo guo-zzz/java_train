@@ -10,4 +10,8 @@ public interface SwapMemberMapper {
     int insert(SwapMember row);
 
     boolean hasMember(@Param("groupId") Integer groupId, @Param("userId") Integer userId);
+
+    java.util.List<SwapMember> members(@Param("id") Integer id);
+
+    int change(@Param("m") SwapMember m);
 }

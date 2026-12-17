@@ -4,6 +4,8 @@ import edu.csu.campusloop.common.IdempotencyService;
 import edu.csu.campusloop.common.NotifyDispatcher;
 import edu.csu.campusloop.common.SchedulerGate;
 import edu.csu.campusloop.mapper.DemandMapper;
+import edu.csu.campusloop.mapper.SwapGroupMapper;
+import edu.csu.campusloop.service.impl.SwapLifecycle;
 import edu.csu.campusloop.mapper.DonationMapper;
 import edu.csu.campusloop.service.impl.CertificateFileGenerator;
 import edu.csu.campusloop.mapper.DepartureItemMapper;
@@ -22,6 +24,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 @ConditionalOnProperty(name = "campus-loop.jobs.enabled", havingValue = "true")
 public class ScheduledJobs {
     private static final String ZONE = "Asia/Shanghai";
+    private final SwapGroupMapper groups;
+    private final SwapLifecycle swaps;
     private final JobSettings settings;
     private final SchedulerGate gate;
     private final NotifyDispatcher notifications;
@@ -34,10 +38,12 @@ public class ScheduledJobs {
     private final DonationMapper donations;
     private final CertificateFileGenerator certificates;
 
-    public ScheduledJobs(JobSettings settings, SchedulerGate gate, NotifyDispatcher notifications,
+    public ScheduledJobs(SwapGroupMapper groups, SwapLifecycle swaps, JobSettings settings, SchedulerGate gate, NotifyDispatcher notifications,
                          IdempotencyService idempotency, ExchangeOrderMapper orders, DemandMapper demands,
                          DepartureListMapper lists, DepartureItemMapper details, ScheduledBusinessService business,
                          DonationMapper donations, CertificateFileGenerator certificates) {
+        this.groups = groups;
+        this.swaps = swaps;
         this.settings = settings;
         this.gate = gate;
         this.notifications = notifications;
@@ -61,6 +67,7 @@ public class ScheduledJobs {
         gate.run("order-timeout", () -> {
             var now = TimeUtil.now();
             gate.each("order-timeout", orders.dueIds(now, settings.limit()), id -> business.closeOrder(id, now));
+            gate.each("swap-timeout", groups.dueIds(now, settings.limit()), id -> swaps.timeout(id, now));
         });
     }
 
