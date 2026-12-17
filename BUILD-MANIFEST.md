@@ -1,6 +1,6 @@
 # 校园闲置互助流转平台构建清单
 
-设计基线为 Java 25、Spring Boot 4.1.1、MySQL 8.4、Redis 7.4。单 Maven 模块，交付版本 `1.0.0`，产物为 `target/campus-loop.war`，主验收使用内嵌 Tomcat。版本依据为详细设计第二章和第十一章。成员4补丁不新增第三方依赖；`pom.xml` 的版本由基线 `0.1.0-SNAPSHOT` 发布为 `1.0.0`。
+设计基线为 Java 25、Spring Boot 4.1.1、MySQL 8.4、Redis 7.4。单 Maven 模块，交付版本 `1.1.0`，产物为 `target/campus-loop.war`，主验收使用内嵌 Tomcat。版本依据为详细设计第二章和第十一章。成员4补丁不新增第三方依赖；`pom.xml` 的版本由基线 `0.1.0-SNAPSHOT` 发布为 `1.1.0`。
 
 ## 直接依赖
 
