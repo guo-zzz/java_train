@@ -33,4 +33,75 @@
             <if test="status != null">`status` = #{status},</if>
         </trim>
     </insert>
+
+    <select id="findForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM `skill`
+        WHERE id = #{id} AND is_deleted = 0 FOR UPDATE
+    </select>
+
+    <select id="countOpen" resultType="long">
+        SELECT COUNT(1) FROM `skill`
+        WHERE user_id = #{userId} AND skill_type = #{skillType}
+          AND status = 1 AND is_deleted = 0
+    </select>
+
+    <resultMap id="summary" type="edu.csu.campusloop.vo.SkillSummary" autoMapping="false">
+        <constructor>
+            <idArg column="id" javaType="java.lang.Integer"/>
+            <arg column="name" javaType="java.lang.String"/>
+            <arg column="skill_type" javaType="java.lang.Integer"/>
+            <arg column="proficiency" javaType="java.lang.String"/>
+            <arg column="description" javaType="java.lang.String"/>
+            <arg column="status" javaType="java.lang.Integer"/>
+            <arg column="publisher_alias" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="publicFilters">
+        WHERE s.`status` = 1 AND s.`is_deleted` = 0
+        <if test="query.skillType != null">AND s.`skill_type` = #{query.skillType}</if>
+        <if test="query.proficiency != null and query.proficiency != ''">
+            AND s.`proficiency` = #{query.proficiency}
+        </if>
+        <if test="query.keyword != null and query.keyword != ''">
+            AND s.`name` LIKE CONCAT('%', #{query.keyword}, '%')
+        </if>
+    </sql>
+
+    <select id="countPublic" resultType="long">
+        SELECT COUNT(1) FROM `skill` s <include refid="publicFilters"/>
+    </select>
+
+    <select id="findPublic" resultMap="summary">
+        SELECT s.`id`, s.`name`, s.`skill_type`, s.`proficiency`, s.`description`, s.`status`,
+               u.`public_alias` AS `publisher_alias`
+        FROM `skill` s
+        LEFT JOIN `user` u ON u.id = s.user_id
+        <include refid="publicFilters"/>
+        ORDER BY s.created_at DESC, s.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="existsReverseOpen" resultType="boolean">
+        SELECT EXISTS(
+            SELECT 1 FROM `skill`
+            WHERE user_id = #{userId} AND skill_type = #{reverseType}
+              AND status = 1 AND is_deleted = 0
+              AND LOWER(TRIM(`name`)) = LOWER(TRIM(#{name}))
+        )
+    </select>
+
+    <update id="update">
+        UPDATE `skill` SET
+            `name` = #{row.name},
+            `proficiency` = #{row.proficiency},
+            `description` = #{row.description},
+            `status` = #{row.status}
+        WHERE id = #{row.id} AND user_id = #{row.userId} AND status = #{oldStatus} AND is_deleted = 0
+    </update>
+
+    <update id="close">
+        UPDATE `skill` SET status = 0
+        WHERE id = #{id} AND user_id = #{userId} AND status = 1 AND is_deleted = 0
+    </update>
 </mapper>

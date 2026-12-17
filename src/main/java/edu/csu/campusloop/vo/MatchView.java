@@ -11,6 +11,11 @@ public record MatchView(
     Integer source,
     Integer status,
     String reason,
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime createdAt
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime createdAt,
+    String demandTitle,
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime demandDeadline,
+    Integer demandStatus,
+    String requesterAlias,
+    String supplierAlias
 ) {
 }

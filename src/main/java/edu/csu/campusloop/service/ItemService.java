@@ -19,6 +19,8 @@ public interface ItemService {
     Result<ItemStatusView> offShelf(ItemOffShelfDto input);
     Result<Boolean> delete(ItemIdDto input);
     Result<ItemDetail> detail(ItemIdDto input);
+    /** 对外详情入口：成功查看 LIVE 的非本人物品时顺带累计浏览并尝试记录推荐信号。 */
+    Result<ItemDetail> viewDetail(ItemIdDto input);
     /** 编辑页专用：本人且状态可编辑才返回详情，否则 1003/1006/2005。 */
     Result<ItemDetail> detailForEdit(ItemIdDto input);
     Result<Page<ItemSummary>> search(ItemSearchQuery query);

@@ -29,6 +29,7 @@ import edu.csu.campusloop.mapper.UserMapper;
 import edu.csu.campusloop.query.ItemMyQuery;
 import edu.csu.campusloop.query.ItemSearchQuery;
 import edu.csu.campusloop.service.ItemService;
+import edu.csu.campusloop.service.TagSignalService;
 import edu.csu.campusloop.vo.ItemDetail;
 import edu.csu.campusloop.vo.ItemPublishView;
 import edu.csu.campusloop.vo.ItemStatusView;
@@ -57,11 +58,12 @@ public class ItemServiceImpl implements ItemService {
     private final ItemTemplateMapper templates;
     private final SysDictMapper dictionary;
     private final FavoriteMapper favorites;
+    private final TagSignalService tagSignals;
 
     public ItemServiceImpl(ItemMapper items, ItemImageMapper images, ItemImageService itemImages, ItemStateService states,
                            ImageValidator validator, OwnershipGuard ownership, UserMapper users,
                            CategoryMapper categories, CourseMapper courses, ItemTemplateMapper templates,
-                           SysDictMapper dictionary, FavoriteMapper favorites) {
+                           SysDictMapper dictionary, FavoriteMapper favorites, TagSignalService tagSignals) {
         this.items = items;
         this.images = images;
         this.itemImages = itemImages;
@@ -74,6 +76,7 @@ public class ItemServiceImpl implements ItemService {
         this.templates = templates;
         this.dictionary = dictionary;
         this.favorites = favorites;
+        this.tagSignals = tagSignals;
     }
 
     @Override
@@ -165,6 +168,20 @@ public class ItemServiceImpl implements ItemService {
                 item.conditionLevel, conditionLabel(item.conditionLevel), item.tradeMode, item.price, item.expectItem, item.campus, item.tradePlace,
                 item.description, paths, imageIds, favorited, item.status, owner.publicAlias, creditLevel(owner.creditScore), rejection,
                 caller != null && caller.userId().equals(item.ownerId)));
+    }
+
+    @Override
+    public Result<ItemDetail> viewDetail(ItemIdDto input) {
+        Result<ItemDetail> loaded = detail(input);
+        ItemDetail detail = loaded.data();
+        if (Integer.valueOf(Statuses.Item.LIVE.code()).equals(detail.status()) && !detail.mine()
+                && items.incrementViewCount(detail.itemId()) == 1) {
+            var caller = UserContext.current();
+            if (caller != null) {
+                tagSignals.onView(caller.userId(), detail.itemId());
+            }
+        }
+        return loaded;
     }
 
     @Override

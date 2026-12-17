@@ -37,4 +37,98 @@
             `finished_at` = #{finishedAt},
         </trim>
     </insert>
+
+    <select id="findForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM `skill_invitation`
+        WHERE id = #{id} AND is_deleted = 0 FOR UPDATE
+    </select>
+
+    <resultMap id="view" type="edu.csu.campusloop.vo.InvitationView" autoMapping="false">
+        <constructor>
+            <idArg column="id" javaType="java.lang.Integer"/>
+            <arg column="offer_skill_id" javaType="java.lang.Integer"/>
+            <arg column="target_skill_id" javaType="java.lang.Integer"/>
+            <arg column="peer_alias" javaType="java.lang.String"/>
+            <arg column="status" javaType="java.lang.Integer"/>
+            <arg column="from_finished" javaType="boolean"/>
+            <arg column="to_finished" javaType="boolean"/>
+            <arg column="offer_skill_name" javaType="java.lang.String"/>
+            <arg column="target_skill_name" javaType="java.lang.String"/>
+            <arg column="created_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="listFilters">
+        v.`is_deleted` = 0
+        <choose>
+            <when test='"from".equals(role)'>AND v.`from_user_id` = #{userId}</when>
+            <otherwise>AND v.`to_user_id` = #{userId}</otherwise>
+        </choose>
+        <if test="status != null">AND v.`status` = #{status}</if>
+    </sql>
+
+    <select id="countList" resultType="long">
+        SELECT COUNT(1) FROM `skill_invitation` v
+        WHERE <include refid="listFilters"/>
+    </select>
+
+    <select id="findList" resultMap="view">
+        SELECT v.`id`, v.`offer_skill_id`, v.`target_skill_id`,
+               <choose>
+                   <when test='"from".equals(role)'>tu.`public_alias`</when>
+                   <otherwise>fu.`public_alias`</otherwise>
+               </choose> AS `peer_alias`,
+               v.`status`, v.`from_finished`, v.`to_finished`,
+               os.`name` AS `offer_skill_name`,
+               ts.`name` AS `target_skill_name`,
+               v.`created_at`
+        FROM `skill_invitation` v
+        LEFT JOIN `user` fu ON fu.id = v.from_user_id
+        LEFT JOIN `user` tu ON tu.id = v.to_user_id
+        LEFT JOIN `skill` os ON os.id = v.offer_skill_id
+        LEFT JOIN `skill` ts ON ts.id = v.target_skill_id
+        WHERE <include refid="listFilters"/>
+        ORDER BY v.`created_at` DESC, v.`id` DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="findViewById" resultMap="view">
+        SELECT v.`id`, v.`offer_skill_id`, v.`target_skill_id`,
+               CASE WHEN v.`from_user_id` = #{viewerId} THEN tu.`public_alias`
+                    ELSE fu.`public_alias` END AS `peer_alias`,
+               v.`status`, v.`from_finished`, v.`to_finished`,
+               os.`name` AS `offer_skill_name`,
+               ts.`name` AS `target_skill_name`,
+               v.`created_at`
+        FROM `skill_invitation` v
+        LEFT JOIN `user` fu ON fu.id = v.from_user_id
+        LEFT JOIN `user` tu ON tu.id = v.to_user_id
+        LEFT JOIN `skill` os ON os.id = v.offer_skill_id
+        LEFT JOIN `skill` ts ON ts.id = v.target_skill_id
+        WHERE v.`id` = #{id} AND v.`is_deleted` = 0
+    </select>
+
+    <update id="updateStatus">
+        UPDATE `skill_invitation` SET `status` = #{nextStatus}
+        WHERE `id` = #{id} AND `status` = #{oldStatus} AND `is_deleted` = 0
+    </update>
+
+    <update id="finishParty">
+        UPDATE `skill_invitation`
+        <choose>
+            <when test="fromParty">SET `from_finished` = 1</when>
+            <otherwise>SET `to_finished` = 1</otherwise>
+        </choose>
+        WHERE `id` = #{id} AND `status` = 1 AND `is_deleted` = 0
+        <choose>
+            <when test="fromParty">AND `from_finished` = 0</when>
+            <otherwise>AND `to_finished` = 0</otherwise>
+        </choose>
+    </update>
+
+    <update id="complete">
+        UPDATE `skill_invitation` SET `status` = 2, `finished_at` = #{finishedAt}
+        WHERE `id` = #{id} AND `status` = 1 AND `is_deleted` = 0
+          AND `from_finished` = 1 AND `to_finished` = 1
+    </update>
 </mapper>

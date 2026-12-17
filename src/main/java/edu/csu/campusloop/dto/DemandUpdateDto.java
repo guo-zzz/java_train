@@ -1,5 +1,6 @@
 package edu.csu.campusloop.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -24,6 +25,6 @@ public record DemandUpdateDto(
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") @NotNull LocalDateTime deadline,
     @Size(max = 255) String accessoryHint,
     @Size(max = 500) String description,
-    Boolean confirmDuplicate
+    @JsonAlias("confirmDuplicate") Boolean confirmSimilar
 ) {
 }

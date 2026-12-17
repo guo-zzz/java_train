@@ -11,14 +11,17 @@ import edu.csu.campusloop.dto.ItemPublishDto;
 import edu.csu.campusloop.dto.ItemUpdateDto;
 import edu.csu.campusloop.query.ItemMyQuery;
 import edu.csu.campusloop.query.ItemSearchQuery;
+import edu.csu.campusloop.query.ItemHotQuery;
 import edu.csu.campusloop.service.FavoriteService;
 import edu.csu.campusloop.service.ItemService;
+import edu.csu.campusloop.service.RecommendService;
 import edu.csu.campusloop.vo.FavoriteView;
 import edu.csu.campusloop.vo.ItemDetail;
 import edu.csu.campusloop.vo.ItemPublishView;
 import edu.csu.campusloop.vo.ItemStatusView;
 import edu.csu.campusloop.vo.ItemSummary;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,10 +34,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class ItemController {
     private final ItemService items;
     private final FavoriteService favorites;
+    private final RecommendService recommendations;
 
-    public ItemController(ItemService items, FavoriteService favorites) {
+    public ItemController(ItemService items, FavoriteService favorites, RecommendService recommendations) {
         this.items = items;
         this.favorites = favorites;
+        this.recommendations = recommendations;
     }
 
     @PostMapping(value = "/publish", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -59,12 +64,18 @@ public class ItemController {
 
     @GetMapping("/detail")
     public Result<ItemDetail> detail(@Valid ItemIdDto input) {
-        return items.detail(input);
+        return items.viewDetail(input);
     }
 
     @GetMapping("/search")
     public Result<Page<ItemSummary>> search(ItemSearchQuery query) {
         return items.search(query);
+    }
+
+    /** API-031：同校区物品热门榜。 */
+    @GetMapping("/hot")
+    public Result<List<ItemSummary>> hot(@Valid ItemHotQuery query) {
+        return recommendations.hot(query);
     }
 
     @GetMapping("/my")

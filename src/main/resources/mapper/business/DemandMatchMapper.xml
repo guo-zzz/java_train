@@ -18,6 +18,39 @@
         `id`, `demand_id`, `item_id`, `supplier_id`, `source`, `status`,
         `match_reason`, `created_at`, `updated_at`, `is_deleted`
     </sql>
+
+    <resultMap id="view" type="edu.csu.campusloop.vo.MatchView" autoMapping="false">
+        <constructor>
+            <idArg column="match_id" javaType="java.lang.Integer"/>
+            <arg column="demand_id" javaType="java.lang.Integer"/>
+            <arg column="item_id" javaType="java.lang.Integer"/>
+            <arg column="item_title" javaType="java.lang.String"/>
+            <arg column="source" javaType="java.lang.Integer"/>
+            <arg column="status" javaType="java.lang.Integer"/>
+            <arg column="reason" javaType="java.lang.String"/>
+            <arg column="created_at" javaType="java.time.LocalDateTime"/>
+            <arg column="demand_title" javaType="java.lang.String"/>
+            <arg column="demand_deadline" javaType="java.time.LocalDateTime"/>
+            <arg column="demand_status" javaType="java.lang.Integer"/>
+            <arg column="requester_alias" javaType="java.lang.String"/>
+            <arg column="supplier_alias" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <sql id="viewColumns">
+        m.`id` AS `match_id`, m.`demand_id`, m.`item_id`, i.`title` AS `item_title`,
+        m.`source`, m.`status`, m.`match_reason` AS `reason`, m.`created_at`,
+        d.`title` AS `demand_title`, d.`deadline` AS `demand_deadline`, d.`status` AS `demand_status`,
+        ru.`public_alias` AS `requester_alias`, su.`public_alias` AS `supplier_alias`
+    </sql>
+    <sql id="viewFrom">
+        FROM `demand_match` m
+        JOIN `demand` d ON d.`id` = m.`demand_id` AND d.`is_deleted` = 0
+        LEFT JOIN `item` i ON i.`id` = m.`item_id`
+        LEFT JOIN `user` ru ON ru.`id` = d.`user_id`
+        LEFT JOIN `user` su ON su.`id` = m.`supplier_id`
+        WHERE m.`is_deleted` = 0
+    </sql>
+
     <select id="findById" resultMap="row">
         SELECT <include refid="columns"/> FROM `demand_match`
         WHERE id = #{id} AND is_deleted = 0
@@ -34,6 +67,40 @@
         </trim>
     </insert>
 
+    <select id="findByDemandAndItem" resultMap="row">
+        SELECT <include refid="columns"/> FROM `demand_match`
+        WHERE `demand_id` = #{demandId} AND `item_id` = #{itemId} AND `is_deleted` = 0
+    </select>
+    <select id="findByDemandAndItemForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM `demand_match`
+        WHERE `demand_id` = #{demandId} AND `item_id` = #{itemId} AND `is_deleted` = 0
+        FOR UPDATE
+    </select>
+    <select id="activeSupplierIds" resultType="int">
+        SELECT DISTINCT `supplier_id` FROM `demand_match`
+        WHERE `demand_id` = #{demandId} AND `status` IN (0, 1, 2) AND `is_deleted` = 0
+        ORDER BY `supplier_id`
+    </select>
+    <select id="countMatches" resultType="long">
+        SELECT COUNT(1) <include refid="viewFrom"/>
+        <if test="demandId != null">AND m.`demand_id` = #{demandId}</if>
+        <if test="ownerId != null">AND d.`user_id` = #{ownerId}</if>
+        <if test="supplierId != null">AND m.`supplier_id` = #{supplierId}</if>
+    </select>
+    <select id="findMatches" resultMap="view">
+        SELECT <include refid="viewColumns"/>
+        <include refid="viewFrom"/>
+        <if test="demandId != null">AND m.`demand_id` = #{demandId}</if>
+        <if test="ownerId != null">AND d.`user_id` = #{ownerId}</if>
+        <if test="supplierId != null">AND m.`supplier_id` = #{supplierId}</if>
+        ORDER BY m.`created_at` DESC, m.`id` DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="findViewById" resultMap="view">
+        SELECT <include refid="viewColumns"/>
+        <include refid="viewFrom"/>
+        AND m.`id` = #{id}
+    </select>
 
     <update id="invalidate">
         UPDATE demand_match SET status = 4 WHERE demand_id = #{demandId} AND status IN (0, 1, 2)

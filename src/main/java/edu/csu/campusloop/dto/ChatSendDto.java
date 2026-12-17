@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 
 public record ChatSendDto(
     @NotNull @Positive Integer sessionId,
-    @NotBlank @Size(max = 500) String content,
+    @NotBlank @Size(max = 1000) String content,
     @NotBlank @Size(max = 64) String clientMessageId
 ) {
 }

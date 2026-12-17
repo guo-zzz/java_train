@@ -40,4 +40,10 @@
         SELECT `alias` FROM `chat_member`
         WHERE session_id = #{sessionId} AND user_id = #{userId} AND is_deleted = 0
     </select>
+
+    <update id="updateLastRead">
+        UPDATE `chat_member` SET `last_read_message_id` = #{lastReadMessageId}
+        WHERE `session_id` = #{sessionId} AND `user_id` = #{userId} AND `is_deleted` = 0
+          AND (`last_read_message_id` IS NULL OR `last_read_message_id` &lt; #{lastReadMessageId})
+    </update>
 </mapper>

@@ -55,6 +55,13 @@ public class CacheService {
         });
     }
 
+    public void expire(String key, Duration ttl) {
+        attempt("expire", null, () -> {
+            redis.expire(key, ttl);
+            return null;
+        });
+    }
+
     public long incrWithTtl(String key, Duration ttl) {
         Long value = attempt("increment", -1L,
                 () -> redis.execute(INCREMENT, List.of(key), Long.toString(ttl.toMillis())));

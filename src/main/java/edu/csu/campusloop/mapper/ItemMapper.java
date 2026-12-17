@@ -16,6 +16,8 @@ public interface ItemMapper {
                            @Param("lockRefId") Integer lockRefId, @Param("nextStatus") int nextStatus);
     int transitionUnreserved(@Param("id") Integer id, @Param("oldStatus") int oldStatus,
                              @Param("nextStatus") int nextStatus, @Param("auditRemark") String auditRemark);
+    /** 仅给仍可公开展示的物品累计一次浏览；不改变业务状态。 */
+    int incrementViewCount(@Param("id") Integer id);
     /** 占用发布额度的物品：待审、在售、锁定均计入。锁定读，供发布/重提/审核串行判断上限。 */
     java.util.List<Integer> occupyingIdsForShare(@Param("ownerId") Integer ownerId, @Param("limit") int limit);
 
