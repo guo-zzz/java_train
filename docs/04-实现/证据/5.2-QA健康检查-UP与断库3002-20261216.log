@@ -1,0 +1,50 @@
+**********************
+PowerShell transcript start
+Start time: 20261216233219
+Username: WRY\19505
+RunAs User: WRY\19505
+Configuration Name: 
+Machine: WRY (Microsoft Windows NT 10.0.26200.0)
+Host Application: C:\Users\19505\AppData\Local\Doubao\User Data\sandbox_runtime\bases\443d029cf52a32ab98529bf54f395ce1\pwsh\pwsh.dll -NoLogo -NoProfile -ExecutionPolicy Bypass -NonInteractive -File C:\Users\19505\AppData\Local\Doubao\User Data\Default\agent_infra\to\lr_b6dff2ac8102d381\non_interactive_command_8617f8da-4dfe-40bf-b2f5-86193f81c5f5.ps1
+Process ID: 33540
+PSVersion: 7.6.4
+PSEdition: Core
+GitCommitId: 7.6.4
+OS: Microsoft Windows 10.0.26200
+Platform: Win32NT
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1, 6.0, 7.0
+PSRemotingProtocolVersion: 2.4
+SerializationVersion: 1.1.0.1
+WSManStackVersion: 3.0
+**********************
+== QA health check UP + dependency-down (3002) ==
+time=2026-12-16 23:32:19
+precheck 3307 listening (expect empty): False
+[up] started pid=9104 listen=127.0.0.1:8099
+[up] url=jdbc:mysql://127.0.0.1:3306/campus_loop_qa_20261216?characterEncoding=UTF-8&connectionCollation=utf8mb4_0900_ai_ci&connectionTimeZone=Asia/Shanghai
+PS>TerminatingError(Invoke-WebRequest): "由于目标计算机积极拒绝，无法连接。"
+[UP] /api/health -> HTTP 200 body={"code":0,"msg":"操作成功","data":{"status":"UP"}}
+[PASS] UP instance returns code=0 status=UP
+--- [up] startup key lines (stdout/stderr) ---
+  2026-12-16T23:32:25.023+08:00  INFO 9104 --- [campus-loop] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 8099 (http)
+  2026-12-16T23:32:28.193+08:00  INFO 9104 --- [campus-loop] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 8099 (http) with context path '/'
+  2026-12-16T23:32:28.201+08:00  INFO 9104 --- [campus-loop] [           main] e.csu.campusloop.CampusLoopApplication   : Started CampusLoopApplication in 5.31 seconds (process running for 5.944)
+[up] stop pid=9104 stillAlive=False port8099-listening=False
+[down] started pid=39468 listen=127.0.0.1:8098
+[down] url=jdbc:mysql://127.0.0.1:3307/campus_loop_qa_20261216?characterEncoding=UTF-8&connectionCollation=utf8mb4_0900_ai_ci&connectionTimeZone=Asia/Shanghai
+PS>TerminatingError(Invoke-WebRequest): "由于目标计算机积极拒绝，无法连接。"
+PS>TerminatingError(Invoke-WebRequest): "The request was canceled due to the configured HttpClient.Timeout of 4 seconds elapsing."
+[DOWN] /api/health -> HTTP 200 body={"code":3002,"msg":"依赖服务暂不可用，请稍后重试","data":{"status":"DOWN"}}
+[PASS] dependency-down instance returns code=3002 status=DOWN
+--- [down] startup key lines (stdout/stderr) ---
+  2026-12-16T23:32:37.300+08:00  INFO 39468 --- [campus-loop] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 8098 (http)
+  2026-12-16T23:32:40.272+08:00  INFO 39468 --- [campus-loop] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 8098 (http) with context path '/'
+  2026-12-16T23:32:40.279+08:00  INFO 39468 --- [campus-loop] [           main] e.csu.campusloop.CampusLoopApplication   : Started CampusLoopApplication in 5.107 seconds (process running for 5.721)
+[down] stop pid=39468 stillAlive=False port8098-listening=False
+
+== SUMMARY fail=0 ==
+note: HTTP status stays 200 by design (HealthController returns Result); body code distinguishes UP(0)/DOWN(3002).
+**********************
+PowerShell transcript end
+End time: 20261216233250
+**********************

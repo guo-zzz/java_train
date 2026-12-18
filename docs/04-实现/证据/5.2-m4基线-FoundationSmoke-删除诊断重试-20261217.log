@@ -1,0 +1,62 @@
+===== FoundationSmoke on m4 e7d8248 / campus_loop_qa_20261217 / 2026-12-17 09:22:14 =====
+[diag] JDBC URL = jdbc:mysql://127.0.0.1:3306/campus_loop_qa_20261217?characterEncoding=UTF-8&connectionCollation=utf8mb4_0900_ai_ci&connectionTimeZone=Asia/Shanghai
+[diag] DB_USER = root ; PASSWORD length = 0
+[diag] storage = D:\deepseek\env\tmp\qa-storage\campus_loop_qa_20261217-m4b
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.1)
+
+2026-12-17T09:22:17.285+08:00  INFO 16740 --- [campus-loop] [           main] FoundationSmoke                          : Starting FoundationSmoke using Java 25.0.5.1 with PID 16740 (D:\deepseek\env\tmp\probe-classes-m4 started by <USER> in D:\deepseek\java_train_m4)
+2026-12-17T09:22:17.289+08:00  INFO 16740 --- [campus-loop] [           main] FoundationSmoke                          : The following 1 profile is active: "test"
+2026-12-17T09:22:21.048+08:00  INFO 16740 --- [campus-loop] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 0 (http)
+2026-12-17T09:22:21.067+08:00  INFO 16740 --- [campus-loop] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-17T09:22:21.068+08:00  INFO 16740 --- [campus-loop] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.24]
+2026-12-17T09:22:22.766+08:00  INFO 16740 --- [campus-loop] [           main] org.apache.jasper.servlet.TldScanner     : At least one JAR was scanned for TLDs yet contained no TLDs. Enable debug logging for this logger for a complete list of JARs that were scanned but no TLDs were found in them. Skipping unneeded JARs during scanning can improve startup time and JSP compilation time.
+2026-12-17T09:22:22.868+08:00  INFO 16740 --- [campus-loop] [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 5504 ms
+2026-12-17T09:22:24.969+08:00  INFO 16740 --- [campus-loop] [           main] o.s.b.w.a.WelcomePageHandlerMapping      : Adding welcome page template: index
+2026-12-17T09:22:25.424+08:00  INFO 16740 --- [campus-loop] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 51737 (http) with context path '/'
+2026-12-17T09:22:25.433+08:00  INFO 16740 --- [campus-loop] [           main] FoundationSmoke                          : Started FoundationSmoke in 8.967 seconds (process running for 10.489)
+2026-12-17T09:22:25.578+08:00  INFO 16740 --- [campus-loop] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-17T09:22:25.585+08:00  INFO 16740 --- [campus-loop] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-17T09:22:25.756+08:00  INFO 16740 --- [campus-loop] [1-auto-1-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-17T09:22:25.756+08:00  INFO 16740 --- [campus-loop] [1-auto-1-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-17T09:22:25.757+08:00  INFO 16740 --- [campus-loop] [1-auto-1-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 0 ms
+2026-12-17T09:22:28.989+08:00  WARN 16740 --- [campus-loop] [           main] edu.csu.campusloop.common.CacheService   : Redis get degraded: RedisConnectionFailureException
+2026-12-17T09:22:28.995+08:00  WARN 16740 --- [campus-loop] [           main] edu.csu.campusloop.common.CacheService   : Redis increment degraded: RedisConnectionFailureException
+2026-12-17T09:22:29.088+08:00 ERROR 16740 --- [campus-loop] [1-auto-1-exec-5] e.c.c.common.GlobalExceptionHandler      : Request a62b67f5-4c5f-442d-8896-e4446bb82cbc failed: org.springframework.jdbc.UncategorizedSQLException org.mybatis.spring.MyBatisExceptionTranslator.translateExceptionIfPossible(MyBatisExceptionTranslator.java:96)
+[QA-DIAG][remove] attempt=1 deleted=false existsAfter=false path=D:\deepseek\env\tmp\qa-storage\campus_loop_qa_20261217-m4b\certificate\202612\.generated-2004571344432811032.tmp
+2026-12-17T09:22:29.471+08:00  WARN 16740 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job order-timeout row 2 failed: BizException
+2026-12-17T09:22:29.503+08:00  INFO 16740 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job order-timeout processed 2/3 rows
+2026-12-17T09:22:29.513+08:00  WARN 16740 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job order-timeout row 2 failed: BizException
+2026-12-17T09:22:29.513+08:00  INFO 16740 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job order-timeout processed 0/1 rows
+2026-12-17T09:22:29.541+08:00  INFO 16740 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job demand-expiry processed 1/1 rows
+2026-12-17T09:22:29.581+08:00  INFO 16740 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job departure-reminders processed 1/1 rows
+2026-12-17T09:22:29.603+08:00  INFO 16740 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job departure-items processed 1/1 rows
+2026-12-17T09:22:29.611+08:00  INFO 16740 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job departure-lists processed 1/1 rows
+2026-12-17T09:22:29.650+08:00  INFO 16740 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job daily-stats processed 2/2 rows
+2026-12-17T09:22:29.670+08:00  INFO 16740 --- [campus-loop] [           main] e.csu.campusloop.common.SchedulerGate    : Scheduled job daily-stats processed 2/2 rows
+2026-12-17T09:22:29.757+08:00  WARN 16740 --- [campus-loop] [           main] e.c.campusloop.common.NotifyDispatcher   : Notification event 12 failed: ValueInstantiationException
+2026-12-17T09:22:29.774+08:00  WARN 16740 --- [campus-loop] [           main] e.c.campusloop.common.NotifyDispatcher   : Notification event 12 failed: ValueInstantiationException
+2026-12-17T09:22:29.790+08:00  WARN 16740 --- [campus-loop] [           main] e.c.campusloop.common.NotifyDispatcher   : Notification event 12 failed: ValueInstantiationException
+2026-12-17T09:22:29.807+08:00  WARN 16740 --- [campus-loop] [           main] e.c.campusloop.common.NotifyDispatcher   : Notification event 12 failed: ValueInstantiationException
+[QA-DIAG][remove] attempt=1 deleted=true existsAfter=true path=D:\deepseek\env\tmp\qa-storage\campus_loop_qa_20261217-m4b\upload\.staging\image-6268522810551740205.tmp
+[QA-DIAG][remove] attempt=2 deleted=true existsAfter=true path=D:\deepseek\env\tmp\qa-storage\campus_loop_qa_20261217-m4b\upload\.staging\image-6268522810551740205.tmp
+[QA-DIAG][remove] attempt=3 deleted=true existsAfter=true path=D:\deepseek\env\tmp\qa-storage\campus_loop_qa_20261217-m4b\upload\.staging\image-6268522810551740205.tmp
+[QA-DIAG][remove] attempt=1 deleted=true existsAfter=true path=D:\deepseek\env\tmp\qa-storage\campus_loop_qa_20261217-m4b\upload\.staging\image-13968682806921765959.tmp
+[QA-DIAG][remove] attempt=2 deleted=true existsAfter=true path=D:\deepseek\env\tmp\qa-storage\campus_loop_qa_20261217-m4b\upload\.staging\image-13968682806921765959.tmp
+[QA-DIAG][remove] attempt=3 deleted=true existsAfter=true path=D:\deepseek\env\tmp\qa-storage\campus_loop_qa_20261217-m4b\upload\.staging\image-13968682806921765959.tmp
+2026-12-17T09:22:30.997+08:00  INFO 16740 --- [campus-loop] [           main] o.s.boot.tomcat.GracefulShutdown         : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-17T09:22:31.000+08:00  INFO 16740 --- [campus-loop] [tomcat-shutdown] o.s.boot.tomcat.GracefulShutdown         : Graceful shutdown complete
+2026-12-17T09:22:31.039+08:00  INFO 16740 --- [campus-loop] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-17T09:22:31.041+08:00  INFO 16740 --- [campus-loop] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+Exception in thread "main" java.lang.AssertionError: validation failure leaves no item or image
+	at FoundationSmoke.require(FoundationSmoke.java:658)
+	at FoundationSmoke.fileFlows(FoundationSmoke.java:307)
+	at FoundationSmoke.main(FoundationSmoke.java:265)
+
