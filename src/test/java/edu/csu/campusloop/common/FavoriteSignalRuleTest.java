@@ -12,6 +12,9 @@ import edu.csu.campusloop.entity.Favorite;
 import edu.csu.campusloop.entity.Item;
 import edu.csu.campusloop.mapper.FavoriteMapper;
 import edu.csu.campusloop.mapper.ItemMapper;
+import edu.csu.campusloop.query.PageQuery;
+import edu.csu.campusloop.vo.FavoriteItemView;
+import java.util.List;
 import edu.csu.campusloop.service.TagSignalService;
 import edu.csu.campusloop.service.impl.FavoriteServiceImpl;
 import org.junit.jupiter.api.AfterEach;
@@ -106,14 +109,34 @@ class FavoriteSignalRuleTest {
 
     @Test
     void cancelOnlyEvictsRecommendationAndNeverSubtractsTags() {
-        when(items.findById(10)).thenReturn(liveItem());
         when(favorites.findByUserAndItem(2, 10)).thenReturn(favorite(1));
         when(favorites.upsert(2, 10, 0)).thenReturn(1);
 
         service.setFavorite(new FavoriteDto(10, false));
 
         verify(cache).del("rec:user:2");
-        verifyNoInteractions(tagSignals);
+        verifyNoInteractions(tagSignals, items);
+    }
+
+    @Test
+    void listUsesSessionUserAndBoundsPageSize() {
+        var query = new PageQuery();
+        query.setPage(2);
+        query.setPageSize(101);
+        var unavailable = new FavoriteItemView(10, null, null);
+        when(favorites.countMine(2)).thenReturn(101L);
+        when(favorites.findMine(2, 100L, 100)).thenReturn(List.of(unavailable));
+        var result = service.mine(query).data();
+        assertEquals(2, result.pages());
+        assertEquals(List.of(unavailable), result.list());
+        verifyNoInteractions(items, tagSignals, cache);
+    }
+
+    @Test
+    void emptyFavoritesDoNotQueryRows() {
+        assertEquals(List.of(), service.mine(new PageQuery()).data().list());
+        verify(favorites).countMine(2);
+        org.mockito.Mockito.verifyNoMoreInteractions(favorites);
     }
 
     @Test

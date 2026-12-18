@@ -10,6 +10,8 @@ import edu.csu.campusloop.dto.ItemOffShelfDto;
 import edu.csu.campusloop.dto.ItemPublishDto;
 import edu.csu.campusloop.dto.ItemUpdateDto;
 import edu.csu.campusloop.query.ItemMyQuery;
+import edu.csu.campusloop.query.PageQuery;
+import edu.csu.campusloop.vo.FavoriteItemView;
 import edu.csu.campusloop.query.ItemSearchQuery;
 import edu.csu.campusloop.query.ItemHotQuery;
 import edu.csu.campusloop.service.FavoriteService;
@@ -82,6 +84,11 @@ public class ItemController {
     @RequireRole(Role.STUDENT)
     public Result<Page<ItemSummary>> my(ItemMyQuery input) {
         return items.my(input);
+    }
+
+    @GetMapping("/favorites")
+    public Result<Page<FavoriteItemView>> favorites(PageQuery input) {
+        return favorites.mine(input);
     }
 
     /** API-067：收藏 / 取消收藏。 */

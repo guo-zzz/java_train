@@ -114,6 +114,8 @@ public class HomeController {
             model.addAttribute("verifyStatus", user.verifyStatus());
             model.addAttribute("verified", Integer.valueOf(Statuses.Verify.APPROVED.code()).equals(user.verifyStatus()));
             model.addAttribute("tradeVerified", Statuses.Verify.permitsStudentActivity(user.verifyStatus()));
+            model.addAttribute("canPublish", user.role() == Role.STUDENT
+                    && Statuses.Verify.permitsStudentActivity(user.verifyStatus()));
         }
     }
 
@@ -132,6 +134,7 @@ public class HomeController {
     public String detail(@PathVariable int id, Model model) {
         try {
             model.addAttribute("item", items.viewDetail(new ItemIdDto(id)).data());
+            model.addAttribute("itemStatuses", ITEM_STATUSES);
             model.addAttribute("campuses", pages.campuses());
             model.addAttribute("conditions", pages.conditions());
         } catch (BizException failure) {
@@ -164,7 +167,7 @@ public class HomeController {
 
     @GetMapping("/pages/publish")
     public String publish(Model model) {
-        if (allowed(model, null, "/pages/publish")) {
+        if (canEditItems(model, "/pages/publish")) {
             model.addAttribute("categories", pages.categories(false));
             model.addAttribute("campuses", pages.campuses());
             model.addAttribute("conditions", pages.conditions());
@@ -180,7 +183,7 @@ public class HomeController {
             model.addAttribute("profile", pages.profile());
             model.addAttribute("me", profiles.profile().data());
             model.addAttribute("campuses", pages.campuses());
-            model.addAttribute("itemStatuses", List.of("待审核", "在售", "已锁定", "已完成", "已下架", "审核未通过"));
+            model.addAttribute("itemStatuses", ITEM_STATUSES);
             model.addAttribute("results", pageWithinBounds(query, () -> items.my(query).data()));
         }
         return view(model, "profile", "个人中心");
@@ -188,7 +191,7 @@ public class HomeController {
 
     @GetMapping("/pages/items/{id}/edit")
     public String editItem(@PathVariable int id, Model model) {
-        if (allowed(model, Role.STUDENT, "/pages/items/" + id + "/edit")) {
+        if (canEditItems(model, "/pages/items/" + id + "/edit")) {
             try {
                 model.addAttribute("editItem", items.detailForEdit(new ItemIdDto(id)).data());
                 model.addAttribute("categories", pages.categories(false));
@@ -236,6 +239,7 @@ public class HomeController {
     @GetMapping("/pages/admin/audit")
     public String adminAudit(AuditQuery query, Model model) {
         if (allowed(model, Role.ADMIN, "/pages/admin/audit")) {
+            model.addAttribute("campuses", pages.campuses());
             model.addAttribute("results", pageWithinBounds(query, () -> audits.itemPending(query).data()));
         }
         return view(model, "admin-audit", "内容审核后台");
@@ -385,6 +389,16 @@ public class HomeController {
         var today = LocalDate.now(CAMPUS_ZONE);
         model.addAttribute("dateFrom", today.minusDays(29));
         model.addAttribute("dateTo", today);
+    }
+
+    private static final List<String> ITEM_STATUSES =
+            List.of("待审核", "在售", "已锁定", "已完成", "已下架", "审核未通过");
+
+    private static boolean canEditItems(Model model, String next) {
+        if (!allowed(model, Role.STUDENT, next)) return false;
+        if (Statuses.Verify.permitsStudentActivity(UserContext.require().verifyStatus())) return true;
+        model.addAttribute("accessCode", 1003);
+        return false;
     }
 
     private static boolean allowed(Model model, Role role, String next) {

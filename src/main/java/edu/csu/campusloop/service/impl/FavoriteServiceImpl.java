@@ -2,6 +2,8 @@ package edu.csu.campusloop.service.impl;
 
 import edu.csu.campusloop.common.BizException;
 import edu.csu.campusloop.common.CacheService;
+import edu.csu.campusloop.common.Page;
+import edu.csu.campusloop.common.PageUtils;
 import edu.csu.campusloop.common.RedisKeys;
 import edu.csu.campusloop.common.Result;
 import edu.csu.campusloop.common.ResultCode;
@@ -10,6 +12,8 @@ import edu.csu.campusloop.dto.FavoriteDto;
 import edu.csu.campusloop.entity.Favorite;
 import edu.csu.campusloop.mapper.FavoriteMapper;
 import edu.csu.campusloop.mapper.ItemMapper;
+import edu.csu.campusloop.query.PageQuery;
+import edu.csu.campusloop.vo.FavoriteItemView;
 import edu.csu.campusloop.service.FavoriteService;
 import edu.csu.campusloop.service.TagSignalService;
 import edu.csu.campusloop.vo.FavoriteView;
@@ -37,13 +41,24 @@ public class FavoriteServiceImpl implements FavoriteService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Result<Page<FavoriteItemView>> mine(PageQuery query) {
+        Integer userId = UserContext.require().userId();
+        return Result.ok(PageUtils.load(favorites.countMine(userId), query,
+                () -> favorites.findMine(userId, PageUtils.offset(query), PageUtils.pageSize(query))));
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public Result<FavoriteView> setFavorite(FavoriteDto input) {
         Integer userId = UserContext.require().userId();
-        BizException.isTrue(items.findById(input.itemId()) != null, ResultCode.NOT_FOUND);
         boolean wanted = Boolean.TRUE.equals(input.favorite());
         int next = wanted ? ON : OFF;
         Favorite previous = favorites.findByUserAndItem(userId, input.itemId());
+        // 物品被删除后，收藏者仍有权移除自己的旧记录。
+        if (wanted || previous == null) {
+            BizException.isTrue(items.findById(input.itemId()) != null, ResultCode.NOT_FOUND);
+        }
         boolean wasFavorite = previous != null && Integer.valueOf(ON).equals(previous.status);
         // 唯一键 uk_favorite 兜住并发：同一用户重复收藏同一物品只会留下一条记录。
         BizException.isTrue(favorites.upsert(userId, input.itemId(), next) >= 1, ResultCode.SYSTEM_ERROR);

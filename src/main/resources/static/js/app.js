@@ -50,7 +50,7 @@
         if (error.code === 1002) {
             toast("请登录后继续。", "error", true);
         } else if (error.code === 1003) {
-            toast("无权执行该操作。若页面已停留较久，请刷新后再试。");
+            toast("当前操作未获授权，请检查账号角色和认证状态。");
         } else {
             toast(error instanceof ApiError ? error.message : "请求失败，请稍后重试。");
         }
@@ -174,7 +174,7 @@
                 if (request === sequence) {
                     nav.replaceChildren();
                     root.querySelector("tbody")?.replaceChildren();
-                    const message = root.querySelector("[data-demand-status], [data-ledger-count], [data-template-total]");
+                    const message = root.querySelector("[data-demand-status], [data-ledger-count], [data-template-total], [data-favorite-count]");
                     if (message) message.textContent = "加载失败，请检查筛选条件后重试。";
                     showError(err);
                 }
@@ -707,6 +707,8 @@
 
     const demandAudit = document.querySelector("[data-demand-audit-root]");
     if (demandAudit) {
+        const campusNames = new Map(Array.from(demandAudit.querySelector("[data-campus-labels]").content.children,
+            entry => [entry.dataset.code, entry.textContent]));
         const tbody = demandAudit.querySelector("[data-demand-rows]");
         const table = demandAudit.querySelector("[data-demand-table]");
         const status = demandAudit.querySelector("[data-demand-status]");
@@ -726,7 +728,7 @@
             tr.append(node("td", "", row.title || "#" + row.demandId),
                 node("td", "", row.requesterAlias || "未知"),
                 node("td", "", row.demandType === 0 ? "课程求物" : "自定义需求"),
-                node("td", "", row.campus || "—"),
+                node("td", "", campusNames.get(row.campus) || row.campus || "—"),
                 node("td", "", row.specKey || "—"),
                 node("td", "", demandBudget(row)),
                 node("td", "", String(row.deadline || "").replace("T", " ")));
@@ -1460,6 +1462,28 @@
     if (profile) {
         const itemStatuses = Array.from(profile.querySelector("[data-item-statuses]").content.children,
             label => label.textContent);
+        const favorites = document.getElementById("favorites");
+        const loadFavorites = pageLoader(favorites, "/api/item/favorites", page => {
+            favorites.querySelector("[data-favorite-count]").textContent = page.total + " 件";
+            const list = favorites.querySelector("[data-favorite-list]");
+            list.replaceChildren(...page.list.map(item => {
+                const row = node("div", "list-group-item d-flex align-items-center gap-2 flex-wrap");
+                const title = node(item.status === 1 ? "a" : "span", "me-auto text-break",
+                    item.title || "物品 #" + item.itemId);
+                if (item.status === 1) title.href = context + "/pages/items/" + item.itemId;
+                const remove = node("button", "btn btn-sm btn-outline-secondary", "取消收藏");
+                remove.type = "button";
+                remove.onclick = () => withButton(remove, async () => {
+                    await api("/api/item/favorite", {method: "POST", operation: "unfavorite:" + item.itemId,
+                        body: {itemId: item.itemId, favorite: false}});
+                    await loadFavorites();
+                });
+                row.append(title, node("span", "text-secondary", itemStatuses[item.status] || "暂不可查看"), remove);
+                return row;
+            }));
+            if (!page.total) list.append(node("p", "form-hint", "还没有收藏，去物品广场看看吧。"));
+        });
+        loadFavorites();
         const tabs = profile.querySelector("[data-status-tabs]");
         let query = new URLSearchParams(location.search);
         let pending;
@@ -1470,8 +1494,8 @@
             const detail = node("a", "", "查看");
             detail.href = context + "/pages/items/" + encodeURIComponent(item.itemId);
             action.append(detail);
-            if (item.status !== 2 && item.status !== 3) {
-                const edit = node("a", "", "编辑");
+            if (profile.dataset.canPublish === "true" && item.status !== 2 && item.status !== 3) {
+                const edit = node("a", "", [4, 5].includes(item.status) ? "编辑并重新提交审核" : "编辑");
                 edit.href = context + "/pages/items/" + encodeURIComponent(item.itemId) + "/edit";
                 action.append(edit);
             }

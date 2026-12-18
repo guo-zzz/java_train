@@ -56,6 +56,7 @@
     <ul class="audit-results" data-audit-summary-list></ul>
 </section>
 <section class="panel padded section-gap" data-demand-audit-root>
+    <template data-campus-labels><c:forEach var="entry" items="${campuses}"><span data-code="<c:out value='${entry.value}'/>"><c:out value="${entry.label}"/></span></c:forEach></template>
     <div class="results-bar">
         <h2>求物审核 <small data-demand-total aria-live="polite">加载中</small></h2>
     </div>

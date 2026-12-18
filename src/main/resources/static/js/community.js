@@ -21,16 +21,21 @@ window.initCommunity = ({api, context, node, toast, showError, withButton}) => {
     document.querySelectorAll("[data-contact]").forEach(b => {
         b.onclick = () => withButton(b, () => contact("item", +b.dataset.contact));
     });
+    let discoveryRequest = 0;
+    async function discover(type) {
+        const request = ++discoveryRequest;
+        const hot = type === "hot";
+        const result = await get("item/" + type, hot ? {campus: $("hot-campus").value} : {});
+        if (request !== discoveryRequest) return;
+        const rows = hot ? result : result.list;
+        $("discover-results").replaceChildren(...rows.map(r =>
+            link([r.title, r.reason].filter(Boolean).join(" · "), "/pages/items/" + r.itemId)));
+        if (!rows.length) $("discover-results").textContent = "暂无结果，试试其他分类。";
+    }
     document.querySelectorAll("[data-discover]").forEach(b => {
-        b.onclick = () => withButton(b, async () => {
-            const hot = b.dataset.discover === "hot";
-            const result = await get("item/" + b.dataset.discover, hot ? {campus: $("hot-campus").value} : {});
-            const rows = hot ? result : result.list;
-            $("discover-results").replaceChildren(...rows.map(r =>
-                link([r.title, r.reason].filter(Boolean).join(" · "), "/pages/items/" + r.itemId)));
-            if (!rows.length) $("discover-results").textContent = "暂无结果，试试其他分类。";
-        });
+        b.onclick = () => withButton(b, () => discover(b.dataset.discover));
     });
+    $("hot-campus")?.addEventListener("change", () => discover("hot").catch(showError));
     const root = $("community");
     if (!root) return;
     const kind = root.dataset.module, student = root.dataset.student === "true";
@@ -244,6 +249,12 @@ window.initCommunity = ({api, context, node, toast, showError, withButton}) => {
     async function conversation(r) {
         const sessionId = r.sessionId;
         const box = modal(r.contextTitle + " · " + r.peerAlias + (r.verified ? "（已认证）" : ""));
+        const toggleBlock = button(r.blockedByMe ? "解除屏蔽" : "屏蔽", () =>
+            done("chat/block", {sessionId, action: r.blockedByMe ? "unblock" : "block"}));
+        if (r.blockedByMe) {
+            box.append(node("p", "", "你已屏蔽对方，解除屏蔽后可继续查看会话。"), toggleBlock);
+            return;
+        }
         const log = node("div","overflow-auto my-2 text-break");
         log.style.maxHeight = "42vh";
         log.role = "log";
@@ -286,9 +297,7 @@ window.initCommunity = ({api, context, node, toast, showError, withButton}) => {
             messageKey = null;
             await sync();
         });
-        box.append(button("刷新消息",sync));
-        for (const action of ["block","unblock"])
-            box.append(button(action === "block" ? "屏蔽" : "解除屏蔽", () => done("chat/block",{sessionId,action})));
+        box.append(button("刷新消息",sync), toggleBlock);
         await sync();
         const timer = setInterval(() => {
             if (!box.isConnected || !dialog.open) clearInterval(timer);

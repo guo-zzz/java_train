@@ -17,6 +17,10 @@
                         </c:when>
                         <c:otherwise>
                             <h2>你没有访问权限</h2>
+                            <c:if test="${page eq 'publish'}">
+                                <p>仅通过邮箱认证或人工复核的学生可发布和编辑闲置物品。</p>
+                                <c:if test="${role eq 'student'}"><a href="${ctx}/pages/profile">前往个人中心查看认证状态</a></c:if>
+                            </c:if>
                             <a class="btn btn-outline-primary" href="${ctx}/">返回首页</a>
                         </c:otherwise>
                     </c:choose>

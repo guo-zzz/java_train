@@ -14,7 +14,9 @@
                 </c:forEach>
             </section>
             <section class="panel padded detail-panel">
-                <h2><c:out value="${item.title}"/></h2>
+                <h2><c:out value="${item.title}"/>
+                    <span class="badge fs-6 text-bg-${item.status eq 0 ? 'warning' : item.status eq 1 ? 'success' : item.status eq 2 ? 'primary' : item.status eq 5 ? 'danger' : 'secondary'}"><c:out value="${itemStatuses[item.status]}"/></span>
+                </h2>
                 <p class="item-price"><c:choose><c:when test="${item.tradeMode eq 'consign'}">¥<c:out value="${item.price}"/></c:when><c:otherwise>以物换物</c:otherwise></c:choose></p>
                 <button class="btn ${item.favorited ? 'btn-primary' : 'btn-outline-primary'} mb-3" type="button"
                         data-favorite-item="${item.itemId}" data-favorited="${item.favorited}" aria-pressed="${item.favorited}">

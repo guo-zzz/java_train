@@ -6,3 +6,15 @@ spring:
     hikari:
       maximum-pool-size: 5
       minimum-idle: 1
+
+# 仅用于 data.sql 的本地演示社团。修改接收说明后需重新核对摘要及允许分类。
+campus-loop:
+  jobs:
+    enabled: ${CAMPUS_LOOP_JOBS_ENABLED:true}
+    departure-scopes:
+      1:
+        scope-sha256: 98650c6ef587493a1ff15a31b29447fd042f70494f345262e78c334a7e971151
+        category-ids: [1, 3, 6]
+      2:
+        scope-sha256: d076437334ac23697aab896a0da778ff68f22d6af3bb73685ecf6fe82cba2df3
+        category-ids: [1, 4]

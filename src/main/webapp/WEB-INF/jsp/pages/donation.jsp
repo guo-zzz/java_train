@@ -38,7 +38,7 @@
                     </div>
                 </div>
                 <p class="form-hint" data-donation-items-hint>正在加载我的在售物品…</p>
-                <p class="form-hint"><a href="${ctx}/pages/publish">没有合适的在售物品？去发布闲置</a></p>
+                <c:if test="${canPublish}"><p class="form-hint"><a href="${ctx}/pages/publish">没有合适的在售物品？去发布闲置</a></p></c:if>
                 <button class="btn btn-primary" type="submit" data-donation-submit disabled>提交捐赠申请</button>
             </form>
         </section>

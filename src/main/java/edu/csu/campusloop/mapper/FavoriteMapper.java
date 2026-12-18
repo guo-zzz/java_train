@@ -1,11 +1,17 @@
 package edu.csu.campusloop.mapper;
 
 import edu.csu.campusloop.entity.Favorite;
+import edu.csu.campusloop.vo.FavoriteItemView;
+import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface FavoriteMapper {
+    long countMine(@Param("userId") Integer userId);
+    List<FavoriteItemView> findMine(@Param("userId") Integer userId, @Param("offset") long offset,
+                                    @Param("limit") int limit);
+
     Favorite findById(@Param("id") Integer id);
     int insert(Favorite row);
 

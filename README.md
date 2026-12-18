@@ -12,6 +12,17 @@
 
 ## 启动
 
+### 本地演示（12 月 18 日修订）
+
+在 IDEA 运行配置指定 `SPRING_PROFILES_ACTIVE=dev`，并设置下方数据库和存储环境变量。请使用独立演示库。开发环境默认启用调度，使用 `data.sql` 对应的两个社团接收策略。设置 `CAMPUS_LOOP_JOBS_ENABLED=false` 可显式暂停。正式部署继续使用外置的生产配置。
+
+1. 演示库按顺序执行 `schema.sql`、`data.sql`，不初始化任何用户。在同一 MySQL 会话给 `@demo_bcrypt` 赋值为临时口令的 BCrypt 摘要，再执行 `SOURCE src/main/resources/sql/demo.sql`。已有用户时脚本跳过，请勿清空现有数据库。可在打包后运行 `java -cp "target/campus-loop/WEB-INF/lib/*" verification/DemoDigest.java` 交互生成摘要。
+2. 学生使用 `demo_a`、`demo_b`、`demo_c`，管理员使用 `demo_admin`，社团使用 `demo_club`。学生 A 打开物品 204 可咨询其他学生或发起交易，自己的物品 201 可申请快捐。查看七天前的五笔历史样本时请选择覆盖该日的统计区间。
+3. 通知默认每 30 秒投递。每日 00:10 汇总前两天，不会立即更新当天看板。接收范围与数据库不匹配时快捐仍会被拒绝，需核对社团编号、范围摘要和分类。凭证出具仍需配置签名密钥和中文字体。
+4. 在全新演示库上可用 `node verification/IntegrationRepairSmoke.cjs` 复测。按 `verification/DemoSmoke.cjs` 设置 Playwright、浏览器路径、本机测试 URL 和临时口令。该脚本会改变演示数据。
+
+### 启动步骤
+
 1. 启动 MySQL 8.4 和 Redis 7.4。按下节初始化 `campus_loop`，为应用创建专用数据库账户并授权访问该库。
 2. 在项目根目录用 PowerShell 设置环境变量。下例使用开发环境和本机默认依赖端口。
 

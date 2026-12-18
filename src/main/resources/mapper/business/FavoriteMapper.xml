@@ -2,6 +2,18 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="edu.csu.campusloop.mapper.FavoriteMapper">
+    <select id="countMine" resultType="long">
+        SELECT COUNT(1) FROM favorite
+        WHERE user_id = #{userId} AND status = 1 AND is_deleted = 0
+    </select>
+    <select id="findMine" resultType="edu.csu.campusloop.vo.FavoriteItemView">
+        SELECT f.item_id, CASE WHEN i.status = 1 THEN i.title END AS title,
+               CASE WHEN i.status IN (1, 2, 3, 4) THEN i.status END AS status
+        FROM favorite f LEFT JOIN item i ON i.id = f.item_id AND i.is_deleted = 0
+        WHERE f.user_id = #{userId} AND f.status = 1 AND f.is_deleted = 0
+        ORDER BY f.updated_at DESC, f.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
     <resultMap id="row" type="edu.csu.campusloop.entity.Favorite" autoMapping="false">
         <id column="id" property="id"/>
         <result column="user_id" property="userId"/>

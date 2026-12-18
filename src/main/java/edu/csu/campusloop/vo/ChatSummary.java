@@ -12,6 +12,7 @@ public record ChatSummary(
     boolean verified,
     String contextTitle,
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime lastMessageAt,
-    Integer unreadCount
+    Integer unreadCount,
+    boolean blockedByMe
 ) {
 }

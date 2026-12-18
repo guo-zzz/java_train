@@ -39,6 +39,7 @@
             <arg column="context_title" javaType="java.lang.String"/>
             <arg column="last_message_at" javaType="java.time.LocalDateTime"/>
             <arg column="unread_count" javaType="java.lang.Integer"/>
+            <arg column="blocked_by_me" javaType="_boolean"/>
         </constructor>
     </resultMap>
     <sql id="viewColumns">
@@ -112,7 +113,10 @@
         WHERE cm.`user_id` = #{userId} AND cm.`is_deleted` = 0 AND s.`is_deleted` = 0
     </select>
     <select id="findMine" resultMap="summary">
-        SELECT <include refid="viewColumns"/>
+        SELECT <include refid="viewColumns"/>,
+               EXISTS (SELECT 1 FROM chat_block b
+                       WHERE b.user_id = #{userId} AND b.blocked_user_id = pm.user_id
+                         AND b.status = 1 AND b.is_deleted = 0) AS blocked_by_me
         <include refid="viewFrom"/>
         ORDER BY s.`last_message_at` IS NULL ASC, s.`last_message_at` DESC, s.`id` DESC
         LIMIT #{limit} OFFSET #{offset}

@@ -57,7 +57,8 @@
     <h2 id="profile-links-title">我的记录与入口</h2>
     <p class="form-hint">集中查看已上线模块中的本人记录；订单、捐赠、技能等记录随对应模块接入后补充。</p>
     <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-secondary" href="${ctx}/pages/publish">发布闲置</a>
+        <c:if test="${canPublish}"><a class="btn btn-outline-secondary" href="${ctx}/pages/publish">发布闲置</a></c:if>
+        <a class="btn btn-outline-secondary" href="#favorites">我的收藏</a>
         <a class="btn btn-outline-secondary" href="${ctx}/pages/messages">消息中心</a>
         <a class="btn btn-outline-secondary" href="${ctx}/pages/modules/demand">求物广场</a>
         <a class="btn btn-outline-secondary" href="${ctx}/pages/modules/chat">匿名会话</a>
@@ -117,9 +118,9 @@
     <nav aria-label="信用流水分页" class="page-controls" data-pager></nav>
 </section>
 <c:set var="currentStatus" value="${itemMyQuery.status}"/>
-<section class="panel padded section-gap" data-profile-items>
+<section class="panel padded section-gap" data-profile-items data-can-publish="${canPublish}">
     <template data-item-statuses><c:forEach var="label" items="${itemStatuses}"><span><c:out value="${label}"/></span></c:forEach></template>
-    <div class="results-bar"><h2>我的物品 <small data-total aria-live="polite">${results.total} 件</small></h2><a class="btn btn-primary" href="${ctx}/pages/publish">发布闲置</a></div>
+    <div class="results-bar"><h2>我的物品 <small data-total aria-live="polite">${results.total} 件</small></h2><c:if test="${canPublish}"><a class="btn btn-primary" href="${ctx}/pages/publish">发布闲置</a></c:if></div>
     <nav class="status-tabs" aria-label="按状态筛选" data-status-tabs>
         <c:set var="isAll" value="${empty currentStatus}"/>
         <c:set var="isPending" value="${not empty currentStatus and currentStatus eq 0}"/>
@@ -141,7 +142,7 @@
                 <tr><td><c:out value="${item.title}"/></td><td>${item.tradeMode eq 'consign' ? '低价寄售' : '以物换物'}</td>
                 <td><c:out value="${itemStatuses[item.status]}"/></td>
                 <td class="row-actions"><a href="${ctx}/pages/items/${item.itemId}">查看</a>
-                <c:if test="${item.status ne 2 and item.status ne 3}"><a href="${ctx}/pages/items/${item.itemId}/edit">编辑</a></c:if>
+                <c:if test="${canPublish and item.status ne 2 and item.status ne 3}"><a href="${ctx}/pages/items/${item.itemId}/edit">${item.status eq 4 or item.status eq 5 ? '编辑并重新提交审核' : '编辑'}</a></c:if>
                 <c:if test="${item.status eq 1}"><button class="btn btn-link btn-sm" type="button" data-off-shelf="${item.itemId}">下架</button></c:if>
                 <c:if test="${item.status ne 2 and item.status ne 3}"><button class="btn btn-link btn-sm text-danger" type="button" data-item-delete="${item.itemId}">删除</button></c:if></td></tr>
             </c:forEach></tbody>
@@ -153,4 +154,8 @@
     <c:set var="pagerPath" value="/pages/profile" scope="request"/>
     <c:set var="pagerStatus" value="${itemMyQuery.status}" scope="request"/>
     <jsp:include page="../fragments/pager.jsp"/>
+</section>
+<section class="panel padded section-gap" id="favorites" aria-labelledby="favorites-title">
+    <h2 id="favorites-title">我的收藏 <small data-favorite-count aria-live="polite">加载中</small></h2>
+    <div class="list-group list-group-flush" data-favorite-list></div>
 </section>

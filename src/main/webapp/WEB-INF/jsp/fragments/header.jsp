@@ -55,7 +55,7 @@
                         </c:when>
                         <c:otherwise><a class="nav-link ${page eq 'login' ? 'active' : ''}" href="${ctx}/pages/login">登录</a></c:otherwise>
                     </c:choose>
-                    <a class="btn btn-primary nav-publish" href="${ctx}/pages/publish">发布闲置</a>
+                    <c:if test="${canPublish}"><a class="btn btn-primary nav-publish" href="${ctx}/pages/publish">发布闲置</a></c:if>
                 </div>
             </div>
         </div>
