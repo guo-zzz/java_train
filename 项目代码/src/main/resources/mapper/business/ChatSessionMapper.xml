@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.ChatSessionMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.ChatSession" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="context_type" property="contextType"/>
+        <result column="context_id" property="contextId"/>
+        <result column="user_low_id" property="userLowId"/>
+        <result column="user_high_id" property="userHighId"/>
+        <result column="status" property="status"/>
+        <result column="last_message_at" property="lastMessageAt"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `context_type`, `context_id`, `user_low_id`, `user_high_id`, `status`,
+        `last_message_at`, `created_at`, `updated_at`, `is_deleted`
+    </sql>
+
+    <resultMap id="view" type="edu.csu.campusloop.vo.ChatView" autoMapping="false">
+        <constructor>
+            <idArg column="session_id" javaType="java.lang.Integer"/>
+            <arg column="my_alias" javaType="java.lang.String"/>
+            <arg column="peer_alias" javaType="java.lang.String"/>
+            <arg column="verified" javaType="_boolean"/>
+            <arg column="context_title" javaType="java.lang.String"/>
+            <arg column="last_message_at" javaType="java.time.LocalDateTime"/>
+            <arg column="unread_count" javaType="java.lang.Integer"/>
+        </constructor>
+    </resultMap>
+    <resultMap id="summary" type="edu.csu.campusloop.vo.ChatSummary" autoMapping="false">
+        <constructor>
+            <idArg column="session_id" javaType="java.lang.Integer"/>
+            <arg column="my_alias" javaType="java.lang.String"/>
+            <arg column="peer_alias" javaType="java.lang.String"/>
+            <arg column="verified" javaType="_boolean"/>
+            <arg column="context_title" javaType="java.lang.String"/>
+            <arg column="last_message_at" javaType="java.time.LocalDateTime"/>
+            <arg column="unread_count" javaType="java.lang.Integer"/>
+            <arg column="blocked_by_me" javaType="_boolean"/>
+        </constructor>
+    </resultMap>
+    <sql id="viewColumns">
+        s.`id` AS `session_id`, cm.`alias` AS `my_alias`, pm.`alias` AS `peer_alias`,
+        COALESCE(pu.`verify_status` = 3, 0) AS `verified`,
+        COALESCE(i.`title`, d.`title`) AS `context_title`,
+        s.`last_message_at`,
+        (SELECT COUNT(1) FROM `chat_message` m
+          WHERE m.`session_id` = s.`id` AND m.`sender_id` &lt;&gt; #{userId}
+            AND m.`status` = 1 AND m.`is_deleted` = 0
+            AND (cm.`last_read_message_id` IS NULL OR m.`id` &gt; cm.`last_read_message_id`)
+        ) AS `unread_count`
+    </sql>
+    <sql id="viewFrom">
+        FROM `chat_session` s
+        JOIN `chat_member` cm ON cm.`session_id` = s.`id`
+            AND cm.`user_id` = #{userId} AND cm.`is_deleted` = 0
+            AND (cm.`user_id` = s.`user_low_id` OR cm.`user_id` = s.`user_high_id`)
+        JOIN `chat_member` pm ON pm.`session_id` = s.`id`
+            AND pm.`user_id` = CASE WHEN cm.`user_id` = s.`user_low_id`
+                THEN s.`user_high_id` ELSE s.`user_low_id` END
+            AND pm.`is_deleted` = 0
+        LEFT JOIN `user` pu ON pu.`id` = pm.`user_id`
+        LEFT JOIN `item` i ON s.`context_type` = 'item' AND i.`id` = s.`context_id`
+        LEFT JOIN `demand` d ON s.`context_type` = 'demand' AND d.`id` = s.`context_id`
+        WHERE s.`is_deleted` = 0
+    </sql>
+
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `chat_session`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <select id="findByPair" resultMap="row">
+        SELECT <include refid="columns"/> FROM `chat_session`
+        WHERE context_type = #{contextType} AND context_id = #{contextId}
+          AND user_low_id = #{userLowId} AND user_high_id = #{userHighId}
+          AND is_deleted = 0
+    </select>
+    <select id="findByPairForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM `chat_session`
+        WHERE context_type = #{contextType} AND context_id = #{contextId}
+          AND user_low_id = #{userLowId} AND user_high_id = #{userHighId}
+          AND is_deleted = 0 FOR UPDATE
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.ChatSession" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `chat_session` SET
+        <trim suffixOverrides=",">
+            `context_type` = #{contextType},
+            `context_id` = #{contextId},
+            `user_low_id` = #{userLowId},
+            `user_high_id` = #{userHighId},
+            <if test="status != null">`status` = #{status},</if>
+            `last_message_at` = #{lastMessageAt},
+        </trim>
+    </insert>
+
+    <select id="findViewById" resultMap="view">
+        SELECT <include refid="viewColumns"/>
+        <include refid="viewFrom"/>
+        AND s.`id` = #{sessionId}
+    </select>
+    <select id="findViewByIdForShare" resultMap="view">
+        SELECT <include refid="viewColumns"/>
+        <include refid="viewFrom"/>
+        AND s.`id` = #{sessionId}
+        FOR SHARE
+    </select>
+    <select id="countMine" resultType="long">
+        SELECT COUNT(1)
+        FROM `chat_member` cm JOIN `chat_session` s ON s.`id` = cm.`session_id`
+        WHERE cm.`user_id` = #{userId} AND cm.`is_deleted` = 0 AND s.`is_deleted` = 0
+    </select>
+    <select id="findMine" resultMap="summary">
+        SELECT <include refid="viewColumns"/>,
+               EXISTS (SELECT 1 FROM chat_block b
+                       WHERE b.user_id = #{userId} AND b.blocked_user_id = pm.user_id
+                         AND b.status = 1 AND b.is_deleted = 0) AS blocked_by_me
+        <include refid="viewFrom"/>
+        ORDER BY s.`last_message_at` IS NULL ASC, s.`last_message_at` DESC, s.`id` DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <update id="updateLastMessageAt">
+        UPDATE `chat_session`
+        SET `last_message_at` = GREATEST(COALESCE(`last_message_at`, #{at}), #{at})
+        WHERE id = #{id} AND status = 1 AND is_deleted = 0
+    </update>
+</mapper>

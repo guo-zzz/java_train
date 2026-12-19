@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.ActivityMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.Activity" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="title" property="title"/>
+        <result column="creator_id" property="creatorId"/>
+        <result column="club_id" property="clubId"/>
+        <result column="campus" property="campus"/>
+        <result column="location" property="location"/>
+        <result column="start_at" property="startAt"/>
+        <result column="end_at" property="endAt"/>
+        <result column="quota" property="quota"/>
+        <result column="joined_count" property="joinedCount"/>
+        <result column="status" property="status"/>
+        <result column="description" property="description"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `title`, `creator_id`, `club_id`, `campus`, `location`,
+        `start_at`, `end_at`, `quota`, `joined_count`, `status`, `description`,
+        `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `activity`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <select id="findForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM `activity`
+        WHERE id = #{id} AND is_deleted = 0
+        FOR UPDATE
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.Activity" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `activity` SET
+        <trim suffixOverrides=",">
+            `title` = #{title},
+            `creator_id` = #{creatorId},
+            `club_id` = #{clubId},
+            `campus` = #{campus},
+            `location` = #{location},
+            `start_at` = #{startAt},
+            `end_at` = #{endAt},
+            `quota` = #{quota},
+            <if test="joinedCount != null">`joined_count` = #{joinedCount},</if>
+            <if test="status != null">`status` = #{status},</if>
+            `description` = #{description},
+        </trim>
+    </insert>
+    <update id="updateBasic" parameterType="edu.csu.campusloop.entity.Activity">
+        UPDATE `activity` SET
+            `title` = #{title},
+            `location` = #{location},
+            `start_at` = #{startAt},
+            `end_at` = #{endAt},
+            `quota` = #{quota},
+            `description` = #{description}
+        WHERE id = #{id} AND is_deleted = 0 AND status IN (0, 1) AND joined_count &lt;= #{quota}
+    </update>
+    <update id="claimSeat">
+        UPDATE `activity`
+        SET `joined_count` = `joined_count` + 1
+        WHERE id = #{id} AND status = 1 AND `joined_count` &lt; `quota` AND `end_at` &gt; #{now}
+          AND is_deleted = 0
+    </update>
+    <update id="finish">
+        UPDATE `activity` SET `status` = 3
+        WHERE id = #{id} AND is_deleted = 0 AND status IN (0, 1, 2)
+    </update>
+    <update id="finishExpired">
+        UPDATE `activity` SET `status` = 3
+        WHERE is_deleted = 0 AND status IN (0, 1, 2) AND end_at &lt;= #{now}
+        ORDER BY end_at, id LIMIT #{limit}
+    </update>
+    <sql id="listFilters">
+        WHERE is_deleted = 0
+        <if test="campus != null">AND campus = #{campus}</if>
+        <if test="status != null">AND status = #{status}</if>
+    </sql>
+    <select id="countList" resultType="long">
+        SELECT COUNT(1) FROM `activity` <include refid="listFilters"/>
+    </select>
+    <select id="findList" resultMap="row">
+        SELECT <include refid="columns"/> FROM `activity` <include refid="listFilters"/>
+        ORDER BY created_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+</mapper>

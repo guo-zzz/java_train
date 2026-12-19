@@ -1,0 +1,6 @@
+﻿校园循环 · 公网演示学生账号
+用户名：demo_student
+密码：Campus@2026
+角色：学生（已认证，初始信用分 100）
+公网地址：https://jzqy2irek7whqcrbpiqfj5bzs4.srv.us/
+

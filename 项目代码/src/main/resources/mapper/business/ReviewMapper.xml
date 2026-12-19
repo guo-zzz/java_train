@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.ReviewMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.Review" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="order_id" property="orderId"/>
+        <result column="swap_group_id" property="swapGroupId"/>
+        <result column="from_user_id" property="fromUserId"/>
+        <result column="to_user_id" property="toUserId"/>
+        <result column="rating" property="rating"/>
+        <result column="tags_json" property="tagsJson"/>
+        <result column="content" property="content"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `order_id`, `swap_group_id`, `from_user_id`, `to_user_id`, `rating`,
+        `tags_json`, `content`, `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `review`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.Review" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `review` SET
+        <trim suffixOverrides=",">
+            `order_id` = #{orderId},
+            `swap_group_id` = #{swapGroupId},
+            `from_user_id` = #{fromUserId},
+            `to_user_id` = #{toUserId},
+            `rating` = #{rating},
+            `tags_json` = #{tagsJson},
+            `content` = #{content},
+        </trim>
+    </insert>
+
+    <select id="findByOrderAndFrom" resultMap="row">
+        SELECT <include refid="columns"/> FROM `review`
+        WHERE order_id = #{orderId} AND from_user_id = #{fromUserId} AND is_deleted = 0
+    </select>
+    <select id="findBySwapAndFrom" resultMap="row">
+        SELECT <include refid="columns"/> FROM `review`
+        WHERE swap_group_id = #{swapGroupId} AND from_user_id = #{fromUserId} AND is_deleted = 0
+    </select>
+    <select id="findSwapProvider" resultType="int">
+        SELECT provider.user_id
+        FROM `swap_member` mine
+        JOIN `swap_member` provider
+          ON provider.group_id = mine.group_id
+         AND provider.give_item_id = mine.receive_item_id
+         AND provider.user_id &lt;&gt; mine.user_id
+         AND provider.is_deleted = 0
+        WHERE mine.group_id = #{groupId} AND mine.user_id = #{actorId} AND mine.is_deleted = 0
+        LIMIT 1
+    </select>
+    <resultMap id="creditRow" type="edu.csu.campusloop.entity.CreditLog" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="biz_type" property="bizType"/>
+        <result column="biz_id" property="bizId"/>
+        <result column="rule_code" property="ruleCode"/>
+        <result column="delta" property="delta"/>
+        <result column="balance_after" property="balanceAfter"/>
+        <result column="reason" property="reason"/>
+        <result column="event_key" property="eventKey"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <select id="findLatestGoodReviewCredit" resultMap="creditRow">
+        SELECT c.`id`, c.`user_id`, c.`biz_type`, c.`biz_id`, c.`rule_code`, c.`delta`, c.`balance_after`,
+               c.`reason`, c.`event_key`, c.`created_at`, c.`updated_at`, c.`is_deleted`
+        FROM `credit_log` c
+        JOIN `review` r ON r.`id` = c.`biz_id`
+        WHERE c.`user_id` = #{toUserId} AND r.`to_user_id` = #{toUserId}
+          AND r.`from_user_id` = #{fromUserId}
+          AND c.`biz_type` = 'review' AND c.`rule_code` = 'good_review' AND c.`delta` &gt; 0
+          AND c.`is_deleted` = 0 AND r.`is_deleted` = 0
+          AND NOT EXISTS (SELECT 1 FROM credit_appeal a WHERE a.credit_log_id=c.id AND a.reversal_log_id IS NOT NULL)
+        ORDER BY c.`created_at` DESC, c.`id` DESC
+        LIMIT 1
+    </select>
+    <select id="countPublic" resultType="long">
+        SELECT COUNT(*) FROM `review` r JOIN `user` u ON u.`id` = r.`from_user_id`
+        WHERE r.`is_deleted` = 0
+        <if test="targetUserId != null">AND r.`to_user_id` = #{targetUserId}</if>
+    </select>
+    <resultMap id="publicRow" type="edu.csu.campusloop.mapper.ReviewListRow" autoMapping="false">
+        <constructor>
+            <arg column="rating" javaType="java.lang.Integer"/>
+            <arg column="tags_json" javaType="java.lang.String"/>
+            <arg column="content" javaType="java.lang.String"/>
+            <arg column="reviewer_alias" javaType="java.lang.String"/>
+            <arg column="created_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+    <select id="findPublic" resultMap="publicRow">
+        SELECT r.`rating`, r.`tags_json`, r.`content`, u.`public_alias` AS reviewer_alias, r.`created_at`
+        FROM `review` r JOIN `user` u ON u.`id` = r.`from_user_id`
+        WHERE r.`is_deleted` = 0
+        <if test="targetUserId != null">AND r.`to_user_id` = #{targetUserId}</if>
+        ORDER BY r.`created_at` DESC, r.`id` DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+</mapper>

@@ -1,0 +1,27 @@
+spring:
+  datasource:
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  data:
+    redis:
+      password: ${REDIS_PASSWORD:}
+
+campus-loop:
+  storage:
+    upload: D:/campus-loop-data/upload
+    certificate: D:/campus-loop-data/certificate
+    backup: D:/campus-loop-data/backup
+  jobs:
+    # 直接快捐（API-020）与离校到期转捐共用接收范围策略。以下示例对应 data.sql 的两个初始社团；
+    # 管理员修改 club.accept_scope 后需重算其 UTF-8 SHA-256 并同步此处，否则视为范围未确认。
+    departure-scopes:
+      "[1]": # 绿色循环社：允许教材书籍、生活用品、学习资料（含其启用子分类）
+        scope-sha256: 98650c6ef587493a1ff15a31b29447fd042f70494f345262e78c334a7e971151
+        category-ids: [1, 3, 6]
+      "[2]": # 爱心助学社：允许教材书籍、文体用品（含其启用子分类）
+        scope-sha256: d076437334ac23697aab896a0da778ff68f22d6af3bb73685ecf6fe82cba2df3
+        category-ids: [1, 4]
+
+logging:
+  file:
+    name: D:/campus-loop-data/logs/campus-loop.log

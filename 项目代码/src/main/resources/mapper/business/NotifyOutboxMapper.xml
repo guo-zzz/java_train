@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.NotifyOutboxMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.NotifyOutbox" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="event_key" property="eventKey"/>
+        <result column="user_id" property="userId"/>
+        <result column="notify_type" property="notifyType"/>
+        <result column="biz_type" property="bizType"/>
+        <result column="biz_id" property="bizId"/>
+        <result column="payload_json" property="payloadJson"/>
+        <result column="status" property="status"/>
+        <result column="retry_count" property="retryCount"/>
+        <result column="next_retry_at" property="nextRetryAt"/>
+        <result column="last_error" property="lastError"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `event_key`, `user_id`, `notify_type`, `biz_type`, `biz_id`,
+        `payload_json`, `status`, `retry_count`, `next_retry_at`, `last_error`, `created_at`,
+        `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `notify_outbox`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.NotifyOutbox" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `notify_outbox` SET
+        <trim suffixOverrides=",">
+            `event_key` = #{eventKey},
+            `user_id` = #{userId},
+            `notify_type` = #{notifyType},
+            `biz_type` = #{bizType},
+            `biz_id` = #{bizId},
+            `payload_json` = #{payloadJson},
+            <if test="status != null">`status` = #{status},</if>
+            <if test="retryCount != null">`retry_count` = #{retryCount},</if>
+            `next_retry_at` = #{nextRetryAt},
+            `last_error` = #{lastError},
+        </trim>
+    </insert>
+
+
+    <select id="dueIds" resultType="int">
+        SELECT id FROM notify_outbox WHERE is_deleted = 0
+        AND (status = 0 OR (status = 2 AND next_retry_at &lt;= #{now}))
+        ORDER BY next_retry_at, id LIMIT #{limit}
+    </select>
+    <select id="findForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM notify_outbox WHERE id = #{id} AND is_deleted = 0 FOR UPDATE
+    </select>
+    <update id="delivered">
+        UPDATE notify_outbox SET status = 1, last_error = NULL, next_retry_at = NULL
+        WHERE id = #{id} AND status = #{previousStatus} AND is_deleted = 0
+    </update>
+    <update id="reschedule">
+        UPDATE notify_outbox SET status = #{status}, retry_count = #{retryCount},
+               next_retry_at = #{nextRetryAt}, last_error = #{lastError}
+        WHERE id = #{id} AND status = #{previousStatus} AND is_deleted = 0
+    </update>
+</mapper>

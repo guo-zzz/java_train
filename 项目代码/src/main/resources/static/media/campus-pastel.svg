@@ -1,0 +1,212 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f8fdfc"/>
+      <stop offset=".52" stop-color="#f2fbf9"/>
+      <stop offset="1" stop-color="#eef8f2"/>
+    </linearGradient>
+    <linearGradient id="building" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c7ddd8"/>
+      <stop offset="1" stop-color="#afd0c6"/>
+    </linearGradient>
+    <linearGradient id="buildingLight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d6e9e3"/>
+      <stop offset="1" stop-color="#b9d8cf"/>
+    </linearGradient>
+    <linearGradient id="lawnBack" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#c5e5d0"/>
+      <stop offset=".5" stop-color="#e1f2df"/>
+      <stop offset="1" stop-color="#c0e3cd"/>
+    </linearGradient>
+    <linearGradient id="lawnFront" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#eaf6e4"/>
+      <stop offset="1" stop-color="#d9efdc"/>
+    </linearGradient>
+    <linearGradient id="tree" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#b7dec1"/>
+      <stop offset=".55" stop-color="#9dceb2"/>
+      <stop offset="1" stop-color="#8fc4a7"/>
+    </linearGradient>
+    <linearGradient id="treeLight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d8eed8"/>
+      <stop offset="1" stop-color="#b7dfc5"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#efdcc8"/>
+      <stop offset="1" stop-color="#dac0a2"/>
+    </linearGradient>
+    <linearGradient id="benchShade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#c8ad8d" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#b79776" stop-opacity=".55"/>
+    </linearGradient>
+    <filter id="wash" x="-30%" y="-60%" width="160%" height="220%">
+      <feGaussianBlur stdDeviation="36"/>
+    </filter>
+    <filter id="haze" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4"/>
+    </filter>
+    <pattern id="windows" width="28" height="34" patternUnits="userSpaceOnUse">
+      <rect x="5" y="6" width="15" height="19" rx="2.5" fill="#f4fbf7" opacity=".62"/>
+      <path d="M12.5 6v19M5 15.5h15" stroke="#8bbdb1" stroke-width="1.3" opacity=".42"/>
+    </pattern>
+    <pattern id="windowsTall" width="25" height="37" patternUnits="userSpaceOnUse">
+      <rect x="5" y="6" width="12" height="23" rx="2" fill="#f7fcf8" opacity=".64"/>
+      <path d="M11 6v23" stroke="#8bbdb1" stroke-width="1.2" opacity=".38"/>
+    </pattern>
+    <g id="leaf">
+      <path d="M0 0C16-19 42-18 54 0C34 18 13 16 0 0Z"/>
+      <path d="M4-1C18-2 33-3 48-5" fill="none" stroke="#f5fbf1" stroke-width="1.5" opacity=".55"/>
+    </g>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <!-- Soft watercolor washes -->
+  <g filter="url(#wash)">
+    <ellipse cx="1350" cy="250" rx="300" ry="190" fill="#c9efed" opacity=".5"/>
+    <ellipse cx="160" cy="360" rx="310" ry="250" fill="#fbeedb" opacity=".55"/>
+    <ellipse cx="760" cy="420" rx="390" ry="190" fill="#e3f6e9" opacity=".45"/>
+    <ellipse cx="1490" cy="690" rx="250" ry="180" fill="#f8e9d8" opacity=".48"/>
+    <ellipse cx="100" cy="730" rx="360" ry="200" fill="#d4ebea" opacity=".38"/>
+  </g>
+  <!-- distant wash line -->
+  <g filter="url(#haze)" opacity=".5">
+    <path d="M0 715 C110 670 190 684 310 654 C420 627 480 662 580 690 C690 720 760 700 880 726 C1010 750 1110 708 1220 724 C1370 745 1470 690 1600 720 L1600 900 L0 900Z" fill="#d9eee2" opacity=".58"/>
+    <path d="M0 748 C210 721 330 744 480 761 C680 784 810 752 980 767 C1150 782 1330 748 1600 762 L1600 900 L0 900Z" fill="#cde8d8" opacity=".38"/>
+  </g>
+
+  <!-- Library / teaching buildings, faded behind the lawn -->
+  <g opacity=".52" filter="url(#haze)">
+    <g transform="translate(0 9)">
+      <rect x="-70" y="628" width="295" height="164" rx="7" fill="url(#building)"/>
+      <rect x="-62" y="653" width="280" height="104" fill="url(#windowsTall)"/>
+      <path d="M-22 628L70 586L102 590L188 628Z" fill="#bcd9d0"/>
+      <rect x="88" y="558" width="132" height="233" rx="5" fill="url(#buildingLight)"/>
+      <rect x="96" y="590" width="116" height="156" fill="url(#windows)"/>
+      <path d="M76 560L154 504L232 560Z" fill="#b2d5ca"/>
+      <path d="M145 504h18v-34h-18z" fill="#c1dbd4"/>
+      <path d="M154 470v-21" stroke="#a9c9bc" stroke-width="3" stroke-linecap="round"/>
+      <rect x="222" y="646" width="250" height="144" rx="6" fill="url(#building)"/>
+      <rect x="232" y="667" width="228" height="94" fill="url(#windowsTall)"/>
+      <path d="M222 647L268 615H423L474 647Z" fill="#c0dbd4"/>
+      <rect x="111" y="565" width="10" height="223" fill="#e4f1ed" opacity=".34"/>
+    </g>
+    <!-- far wing and tower -->
+    <g opacity=".7">
+      <path d="M490 691l62-44 57 43v104h-119z" fill="#bedbd2"/>
+      <path d="M480 691l75-54 75 54z" fill="#a7c9be"/>
+      <rect x="522" y="648" width="55" height="62" rx="5" fill="#a7cbbf"/>
+      <rect x="532" y="662" width="35" height="27" rx="3" fill="#eef9f4" opacity=".72"/>
+      <path d="M400 712h116v74h-116z" fill="#c0d9d0"/>
+      <path d="M391 713l67-26 70 26z" fill="#a8cabe"/>
+    </g>
+  </g>
+
+  <!-- Trees left of campus -->
+  <g opacity=".46">
+    <path d="M83 756c-5-74 7-129 21-191" fill="none" stroke="#b9aa94" stroke-width="16" stroke-linecap="round"/>
+    <circle cx="95" cy="544" r="84" fill="url(#tree)"/>
+    <circle cx="30" cy="591" r="68" fill="url(#tree)"/>
+    <circle cx="165" cy="575" r="72" fill="url(#tree)"/>
+    <circle cx="140" cy="505" r="62" fill="url(#treeLight)"/>
+    <circle cx="65" cy="520" r="55" fill="url(#treeLight)" opacity=".8"/>
+    <circle cx="12" cy="655" r="58" fill="url(#treeLight)"/>
+    <path d="M533 751c2-56 17-93 31-145" fill="none" stroke="#b9aa94" stroke-width="11" stroke-linecap="round"/>
+    <circle cx="563" cy="594" r="59" fill="url(#tree)"/>
+    <circle cx="605" cy="618" r="48" fill="url(#tree)"/>
+    <circle cx="528" cy="627" r="42" fill="url(#treeLight)"/>
+  </g>
+
+  <!-- Right-side tree -->
+  <g opacity=".46">
+    <path d="M1488 804c-9-95-16-190-42-277-11-37-23-63-40-91" fill="none" stroke="#bfa98d" stroke-width="22" stroke-linecap="round"/>
+    <path d="M1460 585c-28-40-57-68-98-90M1470 627c25-40 52-68 103-95" fill="none" stroke="#bfa98d" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="1505" cy="535" r="115" fill="url(#tree)"/>
+    <circle cx="1407" cy="565" r="91" fill="url(#tree)"/>
+    <circle cx="1588" cy="565" r="88" fill="url(#tree)"/>
+    <circle cx="1460" cy="477" r="88" fill="url(#treeLight)"/>
+    <circle cx="1548" cy="485" r="70" fill="url(#treeLight)" opacity=".9"/>
+    <circle cx="1361" cy="619" r="57" fill="url(#treeLight)" opacity=".9"/>
+  </g>
+
+  <!-- Rolling lawn -->
+  <path d="M0 770C170 738 300 764 490 787C690 811 810 771 1000 786C1190 801 1380 770 1600 798L1600 900L0 900Z" fill="url(#lawnBack)" opacity=".54"/>
+  <path d="M0 822C230 778 384 814 604 829C847 845 1040 802 1233 818C1380 830 1500 807 1600 821L1600 900L0 900Z" fill="url(#lawnFront)" opacity=".72"/>
+  <g opacity=".3" stroke="#8dc4a8" stroke-width="2" fill="none" stroke-linecap="round">
+    <path d="M265 849c5-14 9-20 12-35M275 841c-8-8-14-11-20-17M279 842c6-9 12-13 20-17"/>
+    <path d="M1034 855c5-13 8-19 12-33M1044 847c-7-8-13-12-20-17M1048 849c6-8 13-12 21-17"/>
+    <path d="M736 867c4-11 8-17 10-28M744 860c-5-7-11-10-17-14M747 862c6-7 12-11 19-14"/>
+  </g>
+
+  <!-- Books on the grass -->
+  <g opacity=".66">
+    <path d="M1118 835l68-5 26 17-70 5z" fill="#d8c7b0"/>
+    <path d="M1118 835l27 15 71-4-2-10-68-6z" fill="#eee5d3"/>
+    <path d="M1136 822l61-4 23 16-63 5z" fill="#b1d3c3"/>
+    <path d="M1136 822l22 14 63-4-1-9-23-5z" fill="#e8f1e7"/>
+    <path d="M1133 855l66-3 22 13-68 3z" fill="#c6a98d"/>
+    <path d="M1133 855l19 12 69-2-2-9-22-3z" fill="#e0d3bd"/>
+    <path d="M1500 848l66-4 24 15-68 4z" fill="#c6b89d"/>
+    <path d="M1500 848l22 14 69-3-2-9-24-5z" fill="#f1e9d6"/>
+    <path d="M1514 834l60-4 21 14-62 4z" fill="#e8c5bc"/>
+    <path d="M1514 834l19 12 63-3-1-8-22-5z" fill="#fff0e8"/>
+    <path d="M1520 821l46-3 18 11-49 3z" fill="#b5d6c1"/>
+    <path d="M1520 821l15 10 50-2-2-7-16-4z" fill="#edf6e9"/>
+  </g>
+
+  <!-- Garden bench next to the right tree -->
+  <g opacity=".74" transform="translate(-165 0) rotate(-2.3 1410 760)">
+    <path d="M1248 680l15-5v113l-15 8z" fill="#c3a989"/>
+    <path d="M1559 664l15-2v116l-15 5z" fill="#c3a989"/>
+    <g fill="url(#wood)" stroke="#c2a584" stroke-width="1.6">
+      <rect x="1260" y="674" width="309" height="23" rx="8"/>
+      <rect x="1263" y="708" width="308" height="23" rx="8"/>
+      <rect x="1266" y="742" width="307" height="23" rx="8"/>
+    </g>
+    <g opacity=".55" fill="url(#benchShade)">
+      <rect x="1282" y="675" width="22" height="21" rx="5"/>
+      <rect x="1496" y="675" width="22" height="21" rx="5"/>
+      <rect x="1285" y="709" width="22" height="21" rx="5"/>
+      <rect x="1499" y="709" width="22" height="21" rx="5"/>
+    </g>
+    <path d="M1228 748l355-9 18 19-349 14z" fill="url(#wood)" stroke="#c2a584" stroke-width="1.6"/>
+    <path d="M1237 775l352-13 4 14-348 15z" fill="#d8bea0" opacity=".86"/>
+    <g fill="none" stroke="#b69a7b" stroke-width="14" stroke-linecap="round">
+      <path d="M1271 795l-10 89M1538 776l10 84M1243 680c-20 2-22 26-5 34l31 8M1571 659c18 0 20 24 6 33l-14 8"/>
+    </g>
+    <g fill="none" stroke="#e7d4ba" stroke-width="4" stroke-linecap="round" opacity=".65">
+      <path d="M1300 683h220M1302 717h225M1305 751h220"/>
+    </g>
+  </g>
+
+  <!-- Potted plant on the bench -->
+  <g opacity=".76" transform="translate(1193 704) rotate(-3)">
+    <path d="M17 25h43l-7 32H25z" fill="#d9c1a5"/>
+    <path d="M18 25h41v8H18z" fill="#eadac3"/>
+    <g fill="none" stroke="#79b397" stroke-width="4.2" stroke-linecap="round">
+      <path d="M36 24C33 8 27 0 17-9M38 24C43 6 52-2 63-10M39 24C39 9 40-3 42-17M34 22C26 14 22 4 19 6M41 20C49 12 55 5 57-2"/>
+    </g>
+    <g fill="#9bcdb0">
+      <ellipse cx="18" cy="-8" rx="14" ry="7" transform="rotate(38 18 -8)"/>
+      <ellipse cx="60" cy="-10" rx="15" ry="7" transform="rotate(-32 60 -10)"/>
+      <ellipse cx="43" cy="-19" rx="13" ry="7" transform="rotate(-72 43 -19)"/>
+      <ellipse cx="20" cy="9" rx="10" ry="5" transform="rotate(25 20 9)"/>
+    </g>
+  </g>
+
+  <!-- Drifting leaves -->
+  <g opacity=".54">
+    <use href="#leaf" transform="translate(1298 540) rotate(-30) scale(.76)" fill="#9fd0b1"/>
+    <use href="#leaf" transform="translate(1362 492) rotate(24) scale(.55)" fill="#b0d9bd"/>
+    <use href="#leaf" transform="translate(1200 590) rotate(-58) scale(.46)" fill="#b8ddc4"/>
+    <use href="#leaf" transform="translate(1518 455) rotate(33) scale(.42)" fill="#b7dabe"/>
+    <use href="#leaf" transform="translate(1018 628) rotate(-16) scale(.37)" fill="#b2d9c0"/>
+    <use href="#leaf" transform="translate(1426 552) rotate(70) scale(.33)" fill="#9bcdaa"/>
+    <use href="#leaf" transform="translate(248 596) rotate(25) scale(.38)" fill="#acd7b9"/>
+  </g>
+
+  <!-- Small light specks -->
+  <g fill="#fffdf6" opacity=".68">
+    <circle cx="335" cy="737" r="4"/><circle cx="354" cy="746" r="2"/><circle cx="685" cy="790" r="3"/>
+    <circle cx="1130" cy="787" r="3"/><circle cx="1330" cy="806" r="4"/><circle cx="1568" cy="750" r="2"/>
+  </g>
+</svg>

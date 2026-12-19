@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.ChatMessageMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.ChatMessage" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="session_id" property="sessionId"/>
+        <result column="sender_id" property="senderId"/>
+        <result column="client_message_id" property="clientMessageId"/>
+        <result column="content" property="content"/>
+        <result column="status" property="status"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `session_id`, `sender_id`, `client_message_id`, `content`, `status`,
+        `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <resultMap id="view" type="edu.csu.campusloop.vo.ChatMessageView" autoMapping="false">
+        <constructor>
+            <idArg column="message_id" javaType="java.lang.Integer"/>
+            <arg column="sender_alias" javaType="java.lang.String"/>
+            <arg column="content" javaType="java.lang.String"/>
+            <arg column="created_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+    <sql id="viewColumns">
+        m.`id` AS `message_id`, cm.`alias` AS `sender_alias`, m.`content`, m.`created_at`
+    </sql>
+    <sql id="viewFrom">
+        FROM `chat_message` m
+        JOIN `chat_member` cm ON cm.`session_id` = m.`session_id`
+            AND cm.`user_id` = m.`sender_id` AND cm.`is_deleted` = 0
+        WHERE m.`is_deleted` = 0
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `chat_message`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.ChatMessage" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `chat_message` SET
+        <trim suffixOverrides=",">
+            `session_id` = #{sessionId},
+            `sender_id` = #{senderId},
+            `client_message_id` = #{clientMessageId},
+            `content` = #{content},
+            <if test="status != null">`status` = #{status},</if>
+        </trim>
+    </insert>
+
+    <select id="findByIds" resultMap="row">
+        SELECT <include refid="columns"/> FROM `chat_message`
+        WHERE is_deleted = 0
+        <if test="sessionId != null">AND `session_id` = #{sessionId}</if>
+        AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY id
+    </select>
+
+    <select id="findByClientMessageId" resultMap="row">
+        SELECT <include refid="columns"/> FROM `chat_message`
+        WHERE `session_id` = #{sessionId} AND `sender_id` = #{senderId}
+          AND `client_message_id` = #{clientMessageId} AND `is_deleted` = 0
+    </select>
+    <select id="findByClientMessageIdForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM `chat_message`
+        WHERE `session_id` = #{sessionId} AND `sender_id` = #{senderId}
+          AND `client_message_id` = #{clientMessageId} AND `is_deleted` = 0
+        FOR UPDATE
+    </select>
+    <select id="findViewById" resultMap="view">
+        SELECT <include refid="viewColumns"/>
+        <include refid="viewFrom"/>
+        AND m.`id` = #{id}
+    </select>
+    <select id="findAfter" resultMap="view">
+        SELECT <include refid="viewColumns"/>
+        <include refid="viewFrom"/>
+        AND m.`session_id` = #{sessionId} AND m.`status` = 1
+        <if test="afterMessageId != null">AND m.`id` &gt; #{afterMessageId}</if>
+        ORDER BY m.`id` ASC
+        LIMIT #{limit}
+    </select>
+    <select id="countRecentBySender" resultType="long">
+        SELECT COUNT(1) FROM `chat_message`
+        WHERE `sender_id` = #{senderId} AND `is_deleted` = 0 AND `created_at` &gt;= #{since}
+    </select>
+</mapper>

@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.csu.campusloop.mapper.DepartureItemMapper">
+    <resultMap id="row" type="edu.csu.campusloop.entity.DepartureItem" autoMapping="false">
+        <id column="id" property="id"/>
+        <result column="list_id" property="listId"/>
+        <result column="item_id" property="itemId"/>
+        <result column="authorized" property="authorized"/>
+        <result column="club_id" property="clubId"/>
+        <result column="active_item_id" property="activeItemId"/>
+        <result column="status" property="status"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+    <sql id="columns">
+        `id`, `list_id`, `item_id`, `authorized`, `club_id`, `active_item_id`, `status`,
+        `created_at`, `updated_at`, `is_deleted`
+    </sql>
+    <select id="findById" resultMap="row">
+        SELECT <include refid="columns"/> FROM `departure_item`
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+    <insert id="insert" parameterType="edu.csu.campusloop.entity.DepartureItem" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `departure_item` SET
+        <trim suffixOverrides=",">
+            `list_id` = #{listId},
+            `item_id` = #{itemId},
+            <if test="authorized != null">`authorized` = #{authorized},</if>
+            <if test="clubId != null">`club_id` = #{clubId},</if>
+            `active_item_id` = #{activeItemId},
+            <if test="status != null">`status` = #{status},</if>
+        </trim>
+    </insert>
+
+
+    <select id="dueIds" resultType="int">
+        SELECT d.id FROM departure_item d JOIN departure_list l ON l.id = d.list_id
+        WHERE d.status = 0 AND d.is_deleted = 0 AND l.status = 0 AND l.is_deleted = 0 AND l.deadline &lt;= #{now}
+        ORDER BY l.deadline, d.id LIMIT #{limit}
+    </select>
+    <select id="findForUpdate" resultMap="row">
+        SELECT <include refid="columns"/> FROM departure_item WHERE id = #{id} AND is_deleted = 0 FOR UPDATE
+    </select>
+    <update id="resolve">
+        UPDATE departure_item SET status = #{status}
+        <if test="!keepActive">, active_item_id = NULL</if>
+        WHERE id = #{id} AND status = 0 AND is_deleted = 0
+    </update>
+
+    <select id="findByListId" resultMap="row">
+        SELECT <include refid="columns"/> FROM departure_item
+        WHERE list_id = #{listId} ORDER BY id
+    </select>
+    <!-- active_item_id 即占用开关，只有效清单的明细才有值；据此判断物品是否已被别的清单占住。 -->
+    <select id="findActiveByItem" resultMap="row">
+        SELECT <include refid="columns"/> FROM departure_item
+        WHERE active_item_id = #{itemId} AND is_deleted = 0 LIMIT 1
+    </select>
+    <update id="softDelete">
+        UPDATE departure_item SET is_deleted = 1, active_item_id = NULL
+        WHERE list_id = #{listId} AND item_id = #{itemId} AND is_deleted = 0 AND status = 0
+    </update>
+    <update id="revive">
+        UPDATE departure_item SET is_deleted = 0, active_item_id = #{activeItemId},
+            authorized = #{authorized}, club_id = #{clubId}, status = 0
+        WHERE list_id = #{listId} AND item_id = #{itemId} AND is_deleted = 1
+    </update>
+    <update id="updateAuthorization">
+        UPDATE departure_item SET authorized = #{authorized}, club_id = #{clubId}
+        WHERE id = #{id} AND is_deleted = 0 AND status = 0
+    </update>
+    <update id="resolveDonation">
+        UPDATE departure_item SET status = #{status}, active_item_id = NULL
+        WHERE id = #{id} AND status = 2 AND is_deleted = 0
+    </update>
+    <!-- 关闭清单只释放「没生成过快捐申请」的明细；已转待审/被拒收的明细要保持占用，等申请自身终结。 -->
+    <update id="releaseUnlinked">
+        UPDATE departure_item SET active_item_id = NULL
+        WHERE list_id = #{listId} AND is_deleted = 0 AND active_item_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM donation dn WHERE dn.departure_item_id = departure_item.id)
+    </update>
+</mapper>

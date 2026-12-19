@@ -1,0 +1,7 @@
+# Build output and packaged WAR (rebuild with Maven; do not store binaries in Git)
+/项目代码/target/
+/项目代码/campus-loop.war
+
+# Local reference copies / repeated extraction backups (not part of the deliverable)
+/归档_重复解压/
+/资料归档/
